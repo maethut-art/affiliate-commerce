@@ -1,0 +1,54 @@
+// Mirrors the API's JSON. Money is integer satang, rates are basis points.
+export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
+export interface User { id: string; email: string; name: string; role: Role }
+export interface AuthResult { accessToken: string; user: User }
+
+export interface Category { id: string; name: string }
+export interface Product {
+  id: string; sellerId: string; categoryId: string; name: string; description: string;
+  price: number; stock: number; imageUrl: string | null; active: boolean; createdAt: string;
+}
+
+export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
+export interface OrderItem { id: string; productId: string; categoryId: string; name: string; unitPrice: number; quantity: number }
+export interface Order {
+  id: string; buyerId: string; sellerId: string; status: OrderStatus; items: OrderItem[];
+  total: number; refCode: string | null; createdAt: string; updatedAt: string;
+}
+
+export type AffiliateStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+export const CHANNEL_TYPES = ['FACEBOOK', 'TIKTOK', 'YOUTUBE', 'INSTAGRAM', 'LINE', 'WEBSITE', 'OTHER'] as const;
+export type ChannelType = (typeof CHANNEL_TYPES)[number];
+export interface AffiliateProfile {
+  userId: string; status: AffiliateStatus; displayName: string; channelType: ChannelType; channelUrl: string;
+  audienceSize: number | null; bankName: string; bankAccountNo: string; bankAccountName: string;
+  reviewNote: string | null; reviewedBy: string | null; reviewedAt: string | null; appliedAt: string; updatedAt: string;
+}
+export type AffiliateListItem = AffiliateProfile & { email: string; userName: string };
+export type AffiliateDecision = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REINSTATE';
+
+export interface AffiliateLink {
+  id: string; code: string; affiliateUserId: string; productId: string; createdAt: string;
+  productName: string; productPrice: number; clicks: number; orders: number; earned: number;
+}
+
+export type CommissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
+export interface CommissionItem { productId: string; productName: string; categoryId: string; baseAmount: number; rateBps: number; amount: number }
+export interface Commission {
+  id: string; orderId: string; affiliateUserId: string; affiliateName: string; linkId: string; buyerId: string;
+  orderStatus: OrderStatus; orderTotal: number; amount: number; status: CommissionStatus; items: CommissionItem[];
+  reviewNote: string | null; reviewedBy: string | null; reviewedAt: string | null; payoutId: string | null;
+  createdAt: string; updatedAt: string;
+}
+export interface AffiliateSummary {
+  clicks: number; orders: number; pendingAmount: number; approvedAmount: number; paidAmount: number; rejectedAmount: number;
+}
+export interface PayableBalance {
+  affiliateUserId: string; displayName: string; bankName: string; bankAccountNo: string; bankAccountName: string;
+  amount: number; commissionCount: number;
+}
+export interface Payout {
+  id: string; affiliateUserId: string; affiliateName: string; amount: number; commissionCount: number;
+  reference: string; paidBy: string; createdAt: string;
+}
+export interface RateTable { defaultBps: number; byCategory: Record<string, number> }

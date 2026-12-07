@@ -1,0 +1,78 @@
+import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import type { ConfigType } from '@nestjs/config';
+import { count } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { appConfig } from '../../config';
+import { PasswordService } from '../../modules/auth/password.service';
+import { affiliateLinks } from '../../modules/affiliates/entities/affiliate-link.entity';
+import { affiliates } from '../../modules/affiliates/entities/affiliate.entity';
+import { categories } from '../../modules/categories/entities/category.entity';
+import { commissionRates } from '../../modules/commissions/entities/commission-rate.entity';
+import { products } from '../../modules/products/entities/product.entity';
+import { users } from '../../modules/users/entities/user.entity';
+import { DRIZZLE, type Database } from '../database.constants';
+
+/** Seeds demo data into an empty database (disable with SEED_DEMO=false). */
+@Injectable()
+export class DemoSeed implements OnApplicationBootstrap {
+  private readonly logger = new Logger('DemoSeed');
+
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    @Inject(appConfig.KEY) private readonly config: ConfigType<typeof appConfig>,
+    private readonly passwords: PasswordService,
+  ) {}
+
+  async onApplicationBootstrap() {
+    if (!this.config.seedDemo) return;
+    const [{ n }] = await this.db.select({ n: count() }).from(users);
+    if (n > 0) return;
+
+    const password = await this.passwords.hash('password123');
+    const now = new Date();
+    const u = (email: string, name: string, role: 'BUYER' | 'SELLER' | 'ADMIN') => ({ id: randomUUID(), email, name, role, passwordHash: password, createdAt: now });
+    const admin = u('admin@demo.test', 'Platform Admin', 'ADMIN');
+    const seller = u('seller@demo.test', 'Siam Goods Shop', 'SELLER');
+    const seller2 = u('seller2@demo.test', 'Chiang Mai Craft', 'SELLER');
+    const buyer = u('buyer@demo.test', 'Somchai Buyer', 'BUYER');
+    const affiliate = u('affiliate@demo.test', 'Nok Reviews', 'BUYER');
+    const pending = u('pending@demo.test', 'New Creator', 'BUYER');
+
+    await this.db.transaction(async (tx) => {
+      await tx.insert(users).values([admin, seller, seller2, buyer, affiliate, pending]);
+      await tx.insert(categories).values([
+        { id: 'fashion', name: 'Fashion' },
+        { id: 'beauty', name: 'Beauty' },
+        { id: 'electronics', name: 'Electronics' },
+        { id: 'home', name: 'Home & Living' },
+        { id: 'food', name: 'Food & Snacks' },
+      ]);
+      const p = (sellerId: string, categoryId: string, name: string, priceThb: number, stock: number, description: string) => ({
+        id: randomUUID(), sellerId, categoryId, name, description, price: priceThb * 100, stock, imageUrl: null, active: true, createdAt: now,
+      });
+      const list = [
+        p(seller.id, 'electronics', 'Wireless Earbuds Pro', 1290, 50, 'Bluetooth 5.3, 30h battery, ANC.'),
+        p(seller.id, 'electronics', 'Power Bank 20,000 mAh', 690, 80, 'USB-C PD 22.5W fast charging.'),
+        p(seller.id, 'beauty', 'Thai Herbal Face Serum', 450, 120, 'Turmeric & tamarind, 30 ml.'),
+        p(seller.id, 'beauty', 'Sunscreen SPF50 PA++++', 390, 200, 'Lightweight, no white cast.'),
+        p(seller2.id, 'fashion', 'Hand-woven Cotton Shirt', 890, 25, 'Natural indigo dye from Chiang Mai.'),
+        p(seller2.id, 'home', 'Celadon Ceramic Mug', 350, 40, 'Handmade celadon glaze, 300 ml.'),
+        p(seller2.id, 'food', 'Dried Mango Gift Box', 250, 100, 'Nam Dok Mai mango, no added sugar.'),
+        p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.'),
+      ];
+      await tx.insert(products).values(list);
+      await tx.insert(commissionRates).values([
+        { key: 'default', bps: 500, updatedBy: admin.id, updatedAt: now },
+        { key: 'category:electronics', bps: 300, updatedBy: admin.id, updatedAt: now },
+        { key: 'category:beauty', bps: 1000, updatedBy: admin.id, updatedAt: now },
+      ]);
+      const profile = { channelType: 'TIKTOK' as const, audienceSize: 12000, bankName: 'Kasikornbank', appliedAt: now, updatedAt: now };
+      await tx.insert(affiliates).values([
+        { ...profile, userId: affiliate.id, status: 'APPROVED', displayName: 'Nok Reviews', channelUrl: 'https://www.tiktok.com/@nokreviews', bankAccountNo: '1234567890', bankAccountName: 'Nok Reviews', reviewedBy: admin.id, reviewedAt: now },
+        { ...profile, userId: pending.id, status: 'PENDING', displayName: 'New Creator', channelUrl: 'https://www.youtube.com/@newcreator', bankAccountNo: '9876543210', bankAccountName: 'New Creator' },
+      ]);
+      await tx.insert(affiliateLinks).values({ id: randomUUID(), code: 'NOKDEMO1', affiliateUserId: affiliate.id, productId: list[0].id, createdAt: now });
+    });
+    this.logger.log('Seeded demo data. All demo accounts use password "password123".');
+  }
+}

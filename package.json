@@ -1,0 +1,12 @@
+{
+  "name": "affiliate-commerce",
+  "private": true,
+  "workspaces": ["apps/api", "apps/web"],
+  "scripts": {
+    "dev:api": "npm run start:dev -w api",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w api && npm run build -w web",
+    "test": "npm test -w api",
+    "lint:arch": "npm run lint:arch -w api"
+  }
+}

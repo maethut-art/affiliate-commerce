@@ -1,0 +1,81 @@
+# Affiliate Commerce
+
+A marketplace for buyers, sellers and an admin, built around an affiliate program: registration, approval, links, commission transactions and payouts.
+
+| | |
+|---|---|
+| `apps/web` | Next.js 16 (App Router) · TypeScript 5 · Tailwind 4 · Zustand · TanStack Query |
+| `apps/api` | NestJS 11 · REST + OpenAPI 3.0 · feature modules · PostgreSQL (Drizzle) |
+
+## Run it
+
+```bash
+npm install
+npm run dev:api     # http://localhost:4000/api   (OpenAPI docs: /api/docs)
+npm run dev:web     # http://localhost:3000
+```
+
+No database setup is needed in development. Without `DATABASE_URL` the API runs PostgreSQL in-process (PGlite) and keeps its data in `apps/api/.pglite`. Delete that folder to reset. To use a real PostgreSQL server, set `DATABASE_URL=postgres://…`. The same migrations in `apps/api/drizzle/` run on startup.
+
+An empty database is seeded with demo data. Every demo account uses the password `password123`.
+
+| Account | Role |
+|---|---|
+| `admin@demo.test` | Admin |
+| `seller@demo.test`, `seller2@demo.test` | Sellers |
+| `buyer@demo.test` | Buyer |
+| `affiliate@demo.test` | Approved affiliate (link `NOKDEMO1`) |
+| `pending@demo.test` | Affiliate waiting for approval |
+
+Other commands: `npm test` runs the API unit and end-to-end tests. `npm run lint:arch` checks the module dependency rules.
+
+## Affiliate rules
+
+| | |
+|---|---|
+| Who can join | Any buyer or seller can apply. The admin approves or rejects. |
+| Who sets the rate | The admin sets a default % and optional per-category %. |
+| Who pays | The platform. Commission is not deducted from the seller. |
+| When it is payable | After the admin approves it. Approval is only possible once the order is COMPLETED. |
+
+```
+Affiliate:   PENDING ──approve──▶ APPROVED ──suspend──▶ SUSPENDED ──reinstate──▶ APPROVED
+                    └─reject──▶ REJECTED (can re-apply)
+
+Commission:  PENDING ──admin approve (order COMPLETED)──▶ APPROVED ──payout──▶ PAID
+                    └─admin reject / order cancelled──▶ REJECTED
+```
+
+1. An approved affiliate opens a product and clicks **Get my link**, which gives `/products/:id?ref=CODE`.
+2. A visitor opens the link. The click is recorded and the code is remembered for **30 days**; the last click wins.
+3. At checkout the code is sent with the order. The API creates **one commission transaction per order** with a line for each item: `item price × qty × category rate`, rounded down to the satang. The rate is stored with the commission, so later rate changes don't affect it.
+4. No commission is created for self-referrals (the affiliate is the buyer or the seller), unknown codes, or links of affiliates who are not approved.
+5. Seller ships → buyer confirms receipt → the admin approves the commission → the admin records a bank transfer reference → all approved commissions of that affiliate become PAID in one payout.
+
+All money is stored as integer **satang** and all rates as **basis points** (500 = 5%).
+
+## Backend layout
+
+```
+apps/api/src/
+  main.ts              bootstrap: prefix, CORS, Swagger, shutdown hooks
+  app.module.ts        root module: config + feature modules
+  config/              env.validation.ts (zod) + registerAs() configs: app, auth, database
+  common/              cross-cutting: guards (JWT, roles), decorators (@Public, @Roles, @CurrentUser),
+                       exception filter, domain errors, event bus, money utils
+  database/            Drizzle client module, seeds/ (demo data)
+  modules/
+    auth/              register / login / me, JWT
+    users/             user accounts
+    categories/        product categories
+    products/          catalog + seller product management
+    orders/            checkout (one order per seller), order status
+    affiliates/        applications, admin approval, links, clicks
+    commissions/       commission transactions, payouts, rate settings
+```
+
+Each module follows the same shape: `<name>.module.ts`, `<name>.controller.ts` (HTTP only), `<name>.service.ts` (business logic), `<name>.repository.ts` (Drizzle queries), `dto/` (validated request bodies), `entities/` (Drizzle tables + row types). Pure business rules that are worth unit-testing on their own live in `<name>.rules.ts` next to a `.rules.spec.ts`.
+
+Every route requires a bearer token unless it is marked `@Public()`; `@Roles(...)` restricts it further.
+
+Modules talk to each other through their exported services, or through the published events in `common/events/integration-events.ts`: `order.placed` and `order.status_changed` (orders → commissions). Today they go through an in-process `EventBus`; a Kafka consumer could replace it without changing business code.
