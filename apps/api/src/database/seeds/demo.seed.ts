@@ -11,6 +11,7 @@ import { commissionRates } from '../../modules/commissions/entities/commission-r
 import { products } from '../../modules/products/entities/product.entity';
 import { users } from '../../modules/users/entities/user.entity';
 import { DRIZZLE, type Database } from '../database.constants';
+import { PRODUCT_IMAGES, type ProductImageKey } from './product-images';
 
 /** Seeds demo data into an empty database (disable with SEED_DEMO=false). */
 @Injectable()
@@ -47,19 +48,19 @@ export class DemoSeed implements OnApplicationBootstrap {
         { id: 'home', name: 'Home & Living' },
         { id: 'food', name: 'Food & Snacks' },
       ]);
-      // Images live in apps/web/public/products and are served by the web app at /products/<file>.
-      const p = (sellerId: string, categoryId: string, name: string, priceThb: number, stock: number, description: string, image: string) => ({
-        id: randomUUID(), sellerId, categoryId, name, description, price: priceThb * 100, stock, imageUrl: `/products/${image}`, active: true, createdAt: now,
+      // Photos are stored in the database as base64 data URLs (see product-images.ts).
+      const p = (sellerId: string, categoryId: string, name: string, priceThb: number, stock: number, description: string, image: ProductImageKey) => ({
+        id: randomUUID(), sellerId, categoryId, name, description, price: priceThb * 100, stock, imageUrl: PRODUCT_IMAGES[image], active: true, createdAt: now,
       });
       const list = [
-        p(seller.id, 'electronics', 'Wireless Earbuds Pro', 1290, 50, 'Bluetooth 5.3, 30h battery, ANC.', 'earbuds.jpg'),
-        p(seller.id, 'electronics', 'Power Bank 20,000 mAh', 690, 80, 'USB-C PD 22.5W fast charging.', 'power-bank.jpg'),
-        p(seller.id, 'beauty', 'Thai Herbal Face Serum', 450, 120, 'Turmeric & tamarind, 30 ml.', 'face-serum.jpg'),
-        p(seller.id, 'beauty', 'Sunscreen SPF50 PA++++', 390, 200, 'Lightweight, no white cast.', 'sunscreen.jpg'),
-        p(seller2.id, 'fashion', 'Hand-woven Cotton Shirt', 890, 25, 'Natural indigo dye from Chiang Mai.', 'cotton-shirt.jpg'),
-        p(seller2.id, 'home', 'Celadon Ceramic Mug', 350, 40, 'Handmade celadon glaze, 300 ml.', 'celadon-mug.jpg'),
-        p(seller2.id, 'food', 'Dried Mango Gift Box', 250, 100, 'Nam Dok Mai mango, no added sugar.', 'dried-mango.jpg'),
-        p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.', 'rattan-basket.jpg'),
+        p(seller.id, 'electronics', 'Wireless Earbuds Pro', 1290, 50, 'Bluetooth 5.3, 30h battery, ANC.', 'earbuds'),
+        p(seller.id, 'electronics', 'Power Bank 20,000 mAh', 690, 80, 'USB-C PD 22.5W fast charging.', 'power-bank'),
+        p(seller.id, 'beauty', 'Thai Herbal Face Serum', 450, 120, 'Turmeric & tamarind, 30 ml.', 'face-serum'),
+        p(seller.id, 'beauty', 'Sunscreen SPF50 PA++++', 390, 200, 'Lightweight, no white cast.', 'sunscreen'),
+        p(seller2.id, 'fashion', 'Hand-woven Cotton Shirt', 890, 25, 'Natural indigo dye from Chiang Mai.', 'cotton-shirt'),
+        p(seller2.id, 'home', 'Celadon Ceramic Mug', 350, 40, 'Handmade celadon glaze, 300 ml.', 'celadon-mug'),
+        p(seller2.id, 'food', 'Dried Mango Gift Box', 250, 100, 'Nam Dok Mai mango, no added sugar.', 'dried-mango'),
+        p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.', 'rattan-basket'),
       ];
       await tx.insert(products).values(list);
       await tx.insert(commissionRates).values([
