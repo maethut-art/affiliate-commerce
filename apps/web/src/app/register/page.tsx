@@ -1,5 +1,11 @@
+import { Suspense } from 'react';
 import { AuthForm } from '@/components/auth-form';
+import { Loading } from '@/components/ui';
 
 export default function RegisterPage() {
-  return <AuthForm mode="register" />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <AuthForm mode="register" />
+    </Suspense>
+  );
 }

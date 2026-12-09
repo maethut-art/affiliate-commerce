@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useHydrated } from '@/hooks/use-hydrated';
 import type { Role } from '@/lib/types';
 import { useAuth } from '@/stores/auth';
-import { Card, Loading } from './ui';
+import { ButtonLink, Empty, Loading } from './ui';
 
 /** Client-side gate for role pages. The API enforces the same roles; this only shapes the UI. */
 export function RequireRole({ roles, children }: { roles?: Role[]; children: ReactNode }) {
@@ -13,15 +12,24 @@ export function RequireRole({ roles, children }: { roles?: Role[]; children: Rea
   const user = useAuth((s) => s.user);
   if (!hydrated) return <Loading />;
   if (!user) {
+    // Only reached after hydration, so `window` is available.
+    const pathname = window.location.pathname;
     return (
-      <Card className="mx-auto max-w-md text-center">
-        <p className="text-stone-700">Please log in to continue.</p>
-        <Link href="/login" className="mt-3 inline-block font-medium text-emerald-700 hover:underline">Log in →</Link>
-      </Card>
+      <div className="mx-auto max-w-md">
+        <Empty image="/illustrations/buyer.jpg">
+          <p className="font-display text-2xl font-bold text-ink">Log in to continue</p>
+          <p className="mt-1">You’ll come right back to this page.</p>
+          <ButtonLink href={`/login?next=${encodeURIComponent(pathname)}`} size="lg" className="mt-5">Log in</ButtonLink>
+        </Empty>
+      </div>
     );
   }
   if (roles && !roles.includes(user.role)) {
-    return <Card className="mx-auto max-w-md text-center text-stone-700">This page is for {roles.join(' / ').toLowerCase()} accounts.</Card>;
+    return (
+      <div className="mx-auto max-w-md">
+        <Empty>This page is for {roles.join(' / ').toLowerCase()} accounts.</Empty>
+      </div>
+    );
   }
   return <>{children}</>;
 }

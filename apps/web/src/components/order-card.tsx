@@ -1,31 +1,38 @@
 import type { ReactNode } from 'react';
 import { date, money, shortId } from '@/lib/format';
 import type { Order } from '@/lib/types';
-import { Card, StatusBadge } from './ui';
+import { Badge, ProgressSteps, StatusBadge } from './ui';
 
-export function OrderCard({ order, actions }: { order: Order; actions?: ReactNode }) {
+const DONE: Record<Order['status'], number> = { PAID: 1, SHIPPED: 2, COMPLETED: 3, CANCELLED: 0 };
+
+export function OrderCard({ order, actions, note, header }: { order: Order; actions?: ReactNode; note?: ReactNode; header?: ReactNode }) {
   return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-sm font-semibold">#{shortId(order.id)}</span>
-          <StatusBadge status={order.status} />
-          {order.refCode && <span className="text-xs text-stone-500">via <span className="font-mono">{order.refCode}</span></span>}
-        </div>
-        <span className="text-sm text-stone-500">{date(order.createdAt)}</span>
+    <div className="rounded-3xl border border-line bg-white p-6 shadow-soft">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-mono text-[15px] font-semibold">#{shortId(order.id)}</span>
+        {header}
+        <span className="text-sm text-ink-3">· {date(order.createdAt)}</span>
+        {order.refCode && <Badge tone="brand">via {order.refCode}</Badge>}
+        <span className="ml-auto"><StatusBadge status={order.status} /></span>
       </div>
-      <ul className="mt-3 space-y-1 text-sm">
+      <ul className="mt-4 space-y-2">
         {order.items.map((i) => (
-          <li key={i.id} className="flex justify-between">
-            <span>{i.name} × {i.quantity}</span>
-            <span className="tabular-nums">{money(i.unitPrice * i.quantity)}</span>
+          <li key={i.id} className="flex items-baseline justify-between gap-4">
+            <span className="text-[17px] font-semibold">{i.name} <span className="text-sm font-normal text-ink-3">× {i.quantity}</span></span>
+            <span className="font-display text-lg font-bold tabular-nums">{money(i.unitPrice * i.quantity)}</span>
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-        <span className="font-semibold tabular-nums">Total {money(order.total)}</span>
-        <div className="flex gap-2">{actions}</div>
+      {order.status !== 'CANCELLED' && (
+        <div className="mt-5 overflow-x-auto rounded-2xl bg-cream px-5 py-4">
+          <ProgressSteps steps={['Paid', 'Shipped', 'Received']} done={DONE[order.status]} />
+        </div>
+      )}
+      <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+        <span className="font-display text-lg font-bold tabular-nums">Total {money(order.total)}</span>
+        {note && <span className="text-sm text-ink-2">{note}</span>}
+        <div className="ml-auto flex flex-wrap gap-2">{actions}</div>
       </div>
-    </Card>
+    </div>
   );
 }
