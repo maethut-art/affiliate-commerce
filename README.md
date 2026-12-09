@@ -15,7 +15,7 @@ npm run dev:api     # http://localhost:4000/api   (OpenAPI docs: /api/docs)
 npm run dev:web     # http://localhost:3000
 ```
 
-No database setup is needed in development. Without `DATABASE_URL` the API runs PostgreSQL in-process (PGlite) and keeps its data in `apps/api/.pglite`. Delete that folder to reset. To use a real PostgreSQL server, set `DATABASE_URL=postgres://…`. The same migrations in `apps/api/drizzle/` run on startup.
+No database setup is needed in development. Without `DATABASE_URL` the API runs PostgreSQL in-process (PGlite) and keeps its data in `apps/api/.pglite`. Delete that folder to reset, or run `npm run db:reset` (works for PGlite and PostgreSQL) to clear every table and load the demo data again. Stop the API first when using PGlite. To use a real PostgreSQL server, set `DATABASE_URL=postgres://…`. The same migrations in `apps/api/drizzle/` run on startup.
 
 An empty database is seeded with demo data. Every demo account uses the password `password123`.
 

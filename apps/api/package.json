@@ -15,7 +15,8 @@
     "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest test",
     "lint:arch": "depcruise src --config .dependency-cruiser.js",
     "check": "npm run build && npm run lint:arch && npm test",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "db:reset": "nest build && node dist/reset-db.js"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.2",

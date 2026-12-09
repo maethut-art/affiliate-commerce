@@ -7,6 +7,7 @@
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w api && npm run build -w web",
     "test": "npm test -w api",
+    "db:reset": "npm run db:reset -w api",
     "lint:arch": "npm run lint:arch -w api"
   }
 }

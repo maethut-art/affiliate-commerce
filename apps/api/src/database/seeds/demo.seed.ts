@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
-import { count } from 'drizzle-orm';
+import { count, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '../../config';
 import { PasswordService } from '../../modules/auth/password.service';
@@ -28,7 +28,21 @@ export class DemoSeed implements OnApplicationBootstrap {
     if (!this.config.seedDemo) return;
     const [{ n }] = await this.db.select({ n: count() }).from(users);
     if (n > 0) return;
+    await this.seed();
+  }
 
+  /** Deletes ALL rows from every table, then seeds the demo data again. Used by `npm run db:reset`. */
+  async resetAndSeed() {
+    const { rows } = await this.db.execute<{ tablename: string }>(sql`select tablename from pg_tables where schemaname = 'public'`);
+    if (rows.length > 0) {
+      const tables = rows.map((r) => `"public"."${r.tablename.replaceAll('"', '""')}"`).join(', ');
+      await this.db.execute(sql.raw(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`));
+    }
+    this.logger.log(`Cleared ${rows.length} tables`);
+    await this.seed();
+  }
+
+  private async seed() {
     const password = await this.passwords.hash('password123');
     const now = new Date();
     const u = (email: string, name: string, role: 'BUYER' | 'SELLER' | 'ADMIN') => ({ id: randomUUID(), email, name, role, passwordHash: password, createdAt: now });
