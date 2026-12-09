@@ -3,19 +3,23 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-export function SubNav({ items }: { items: { href: string; label: string }[] }) {
+/** Pill navigation between sibling pages. Items with `exact` only match their own path. */
+export function SubNav({ items }: { items: { href: string; label: string; exact?: boolean }[] }) {
   const pathname = usePathname();
   return (
-    <nav className="mb-6 flex gap-1 border-b border-stone-200">
-      {items.map((i) => (
-        <Link
-          key={i.href}
-          href={i.href}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${pathname.startsWith(i.href) ? 'border-emerald-700 text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
-        >
-          {i.label}
-        </Link>
-      ))}
+    <nav className="mb-8 flex flex-wrap gap-2">
+      {items.map((i) => {
+        const active = i.exact ? pathname === i.href : pathname.startsWith(i.href);
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${active ? 'bg-ink text-white' : 'bg-white text-ink-2 ring-[1.5px] ring-line ring-inset hover:bg-peach'}`}
+          >
+            {i.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

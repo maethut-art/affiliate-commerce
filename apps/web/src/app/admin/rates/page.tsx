@@ -2,14 +2,16 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, Card, ErrorText, Input, Loading, PageHeader, Table, Td } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Input, Loading, PageHeader, Table, Td } from '@/components/ui';
 import { api } from '@/lib/api';
-import { pct } from '@/lib/format';
+import { money, pct } from '@/lib/format';
 import { useCategories } from '@/lib/queries';
 import type { RateTable } from '@/lib/types';
 
 const toBps = (percent: string) => Math.round(Number(percent) * 100);
 const toPercent = (bps: number) => String(bps / 100);
+/** What a ฿1,000 item earns at this rate (100,000 satang). */
+const example = (bps: number) => money(Math.round((100_000 * bps) / 10_000));
 
 export default function AdminRatesPage() {
   const rates = useQuery({ queryKey: ['admin', 'rates'], queryFn: () => api<RateTable>('/admin/commission-rates') });
@@ -21,24 +23,28 @@ export default function AdminRatesPage() {
     <>
       <PageHeader
         title="Commission rates"
-        description="The platform pays affiliates a percentage of each item's price. A category rate overrides the default. Changes apply to new orders only; existing commissions keep the rate they were created with."
+        description="The platform pays affiliates a share of each item’s price. A category rate overrides the default. Changes apply to new orders only."
       />
-      <Card className="mb-6 max-w-xl">
-        <div className="mb-2 text-sm font-semibold">Default rate</div>
-        <RateEditor key={rates.data.defaultBps} bps={rates.data.defaultBps} path="/admin/commission-rates/default" />
+      <Card className="mb-8 max-w-xl">
+        <div className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Default rate</div>
+        <div className="mt-3">
+          <RateEditor key={rates.data.defaultBps} bps={rates.data.defaultBps} path="/admin/commission-rates/default" />
+        </div>
+        <p className="mt-3 text-sm text-ink-2">A ฿1,000 item earns <span className="font-semibold text-ink">{example(rates.data.defaultBps)}</span>.</p>
       </Card>
-      <Table head={['Category', 'Rate in use', 'Override', '']}>
+      <Table head={['Category', 'Rate in use', 'A ฿1,000 item earns', 'Override']}>
         {(categories.data ?? []).map((c) => {
           const override = rates.data.byCategory[c.id];
+          const inUse = override ?? rates.data.defaultBps;
           return (
             <tr key={c.id}>
-              <Td className="font-medium">{c.name}</Td>
-              <Td className="tabular-nums">
-                {pct(override ?? rates.data.defaultBps)}
-                {override === undefined && <span className="ml-1 text-xs text-stone-500">(default)</span>}
+              <Td className="font-semibold">{c.name}</Td>
+              <Td>
+                <span className="font-display text-lg font-bold tabular-nums">{pct(inUse)}</span>
+                {override === undefined && <span className="ml-2"><Badge>default</Badge></span>}
               </Td>
+              <Td className="tabular-nums">{example(inUse)}</Td>
               <Td><RateEditor key={`${c.id}-${override}`} bps={override} path={`/admin/commission-rates/categories/${c.id}`} allowClear /></Td>
-              <Td />
             </tr>
           );
         })}
@@ -56,16 +62,16 @@ function RateEditor({ bps, path, allowClear }: { bps?: number; path: string; all
   });
   const dirty = value !== (bps === undefined ? '' : toPercent(bps));
   return (
-    <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (value !== '') save.mutate(toBps(value)); }}>
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (value !== '') save.mutate(toBps(value)); }}>
       <div className="relative">
-        <Input type="number" min={0} max={50} step={0.01} value={value} onChange={(e) => setValue(e.target.value)} placeholder="–" className="w-24 pr-7" />
-        <span className="absolute top-2 right-3 text-sm text-stone-400">%</span>
+        <Input type="number" min={0} max={50} step={0.01} value={value} onChange={(e) => setValue(e.target.value)} placeholder="–" className="w-28 py-2 pr-8" aria-label="Rate in percent" />
+        <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-ink-3">%</span>
       </div>
       <Button type="submit" variant="secondary" disabled={!dirty || value === '' || save.isPending}>Save</Button>
       {allowClear && bps !== undefined && (
         <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Use default</Button>
       )}
-      {save.error && <span className="text-xs text-rose-700">{save.error.message}</span>}
+      {save.error && <span className="text-xs text-danger">{save.error.message}</span>}
     </form>
   );
 }

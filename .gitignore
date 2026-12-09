@@ -4,3 +4,4 @@ dist
 .pglite
 .env
 *.log
+.DS_Store

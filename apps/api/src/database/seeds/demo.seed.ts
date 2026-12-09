@@ -47,18 +47,19 @@ export class DemoSeed implements OnApplicationBootstrap {
         { id: 'home', name: 'Home & Living' },
         { id: 'food', name: 'Food & Snacks' },
       ]);
-      const p = (sellerId: string, categoryId: string, name: string, priceThb: number, stock: number, description: string) => ({
-        id: randomUUID(), sellerId, categoryId, name, description, price: priceThb * 100, stock, imageUrl: null, active: true, createdAt: now,
+      // Images live in apps/web/public/products and are served by the web app at /products/<file>.
+      const p = (sellerId: string, categoryId: string, name: string, priceThb: number, stock: number, description: string, image: string) => ({
+        id: randomUUID(), sellerId, categoryId, name, description, price: priceThb * 100, stock, imageUrl: `/products/${image}`, active: true, createdAt: now,
       });
       const list = [
-        p(seller.id, 'electronics', 'Wireless Earbuds Pro', 1290, 50, 'Bluetooth 5.3, 30h battery, ANC.'),
-        p(seller.id, 'electronics', 'Power Bank 20,000 mAh', 690, 80, 'USB-C PD 22.5W fast charging.'),
-        p(seller.id, 'beauty', 'Thai Herbal Face Serum', 450, 120, 'Turmeric & tamarind, 30 ml.'),
-        p(seller.id, 'beauty', 'Sunscreen SPF50 PA++++', 390, 200, 'Lightweight, no white cast.'),
-        p(seller2.id, 'fashion', 'Hand-woven Cotton Shirt', 890, 25, 'Natural indigo dye from Chiang Mai.'),
-        p(seller2.id, 'home', 'Celadon Ceramic Mug', 350, 40, 'Handmade celadon glaze, 300 ml.'),
-        p(seller2.id, 'food', 'Dried Mango Gift Box', 250, 100, 'Nam Dok Mai mango, no added sugar.'),
-        p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.'),
+        p(seller.id, 'electronics', 'Wireless Earbuds Pro', 1290, 50, 'Bluetooth 5.3, 30h battery, ANC.', 'earbuds.jpg'),
+        p(seller.id, 'electronics', 'Power Bank 20,000 mAh', 690, 80, 'USB-C PD 22.5W fast charging.', 'power-bank.jpg'),
+        p(seller.id, 'beauty', 'Thai Herbal Face Serum', 450, 120, 'Turmeric & tamarind, 30 ml.', 'face-serum.jpg'),
+        p(seller.id, 'beauty', 'Sunscreen SPF50 PA++++', 390, 200, 'Lightweight, no white cast.', 'sunscreen.jpg'),
+        p(seller2.id, 'fashion', 'Hand-woven Cotton Shirt', 890, 25, 'Natural indigo dye from Chiang Mai.', 'cotton-shirt.jpg'),
+        p(seller2.id, 'home', 'Celadon Ceramic Mug', 350, 40, 'Handmade celadon glaze, 300 ml.', 'celadon-mug.jpg'),
+        p(seller2.id, 'food', 'Dried Mango Gift Box', 250, 100, 'Nam Dok Mai mango, no added sugar.', 'dried-mango.jpg'),
+        p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.', 'rattan-basket.jpg'),
       ];
       await tx.insert(products).values(list);
       await tx.insert(commissionRates).values([

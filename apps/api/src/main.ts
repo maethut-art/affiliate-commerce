@@ -12,7 +12,7 @@ async function bootstrap() {
 
   // Validation pipe and exception filter are registered in CommonModule (APP_PIPE / APP_FILTER).
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: config.webOrigins });
+  app.enableCors({ origin: true }); // allow any origin (auth is Bearer token, not cookies)
   app.enableShutdownHooks();
 
   const openApi = new DocumentBuilder()

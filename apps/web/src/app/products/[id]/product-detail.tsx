@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ProductImage } from '@/components/product-card';
-import { Button, Card, ErrorText, Input, Loading } from '@/components/ui';
+import { ProductCard, ProductImage } from '@/components/product-card';
+import { Badge, Button, ButtonLink, CheckIcon, ErrorText, Input, Loading, SectionTitle, Stepper } from '@/components/ui';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { api, errorMessage } from '@/lib/api';
 import { affiliateUrl, money } from '@/lib/format';
@@ -28,19 +28,28 @@ export function ProductDetail() {
   const p = product.data;
 
   return (
-    <div className="grid gap-8 md:grid-cols-2">
-      <ProductImage product={p} className="aspect-square w-full rounded-lg border border-stone-200" />
-      <div>
-        <Link href="/" className="text-sm text-stone-500 hover:text-stone-800">← Back to shop</Link>
-        <div className="mt-4 text-sm text-stone-500">{names[p.categoryId] ?? p.categoryId}</div>
-        <h1 className="text-2xl font-semibold tracking-tight">{p.name}</h1>
-        <div className="mt-3 text-2xl font-semibold tabular-nums">{money(p.price)}</div>
-        <p className="mt-4 whitespace-pre-line text-stone-700">{p.description}</p>
-        <p className="mt-2 text-sm text-stone-500">{p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</p>
-        <AddToCart product={p} />
-        <AffiliateLinkBox productId={p.id} />
+    <>
+      <Link href="/" className="text-sm font-semibold text-ink-3 hover:text-brand">← Back to shop</Link>
+      <div className="mt-5 grid gap-10 md:grid-cols-2">
+        <ProductImage product={p} className="aspect-square w-full rounded-[32px] shadow-soft" />
+        <div>
+          <Badge tone="brand">{names[p.categoryId] ?? p.categoryId}</Badge>
+          <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{p.name}</h1>
+          <div className="mt-4 font-display text-3xl font-bold text-brand tabular-nums">{money(p.price)}</div>
+          <p className="mt-5 text-[17px] leading-relaxed whitespace-pre-line text-ink-2">{p.description}</p>
+          <p className="mt-4 text-sm font-semibold">
+            {p.stock > 0 ? (
+              <span className={p.stock <= 5 ? 'text-sun-ink' : 'text-olive'}>● {p.stock <= 5 ? `Only ${p.stock} left!` : `${p.stock} in stock`}</span>
+            ) : (
+              <span className="text-danger">● Sold out</span>
+            )}
+          </p>
+          <AddToCart product={p} />
+          <AffiliateLinkBox product={p} />
+        </div>
       </div>
-    </div>
+      <Related product={p} />
+    </>
   );
 }
 
@@ -63,63 +72,98 @@ function AddToCart({ product }: { product: Product }) {
   const user = useAuth((s) => s.user);
   const add = useCart((s) => s.add);
   const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState(0);
 
   if (!hydrated || user?.role === 'ADMIN') return null;
-  if (user && user.id === product.sellerId) return <p className="mt-6 text-sm text-stone-500">This is your product.</p>;
+  if (user && user.id === product.sellerId) {
+    return <p className="mt-7 rounded-2xl bg-peach px-4 py-3 text-sm text-ink-2">This is your own product — buyers see an “Add to bag” button here.</p>;
+  }
+  if (product.stock === 0) return null;
+
   return (
-    <div className="mt-6 flex items-center gap-2">
-      <Input type="number" min={1} max={product.stock} value={qty} onChange={(e) => setQty(Number(e.target.value) || 1)} className="w-20" />
-      <Button
-        disabled={product.stock === 0}
-        onClick={() => {
-          add({ productId: product.id, name: product.name, price: product.price, stock: product.stock }, qty);
-          setAdded(true);
-        }}
-      >
-        Add to cart
-      </Button>
-      {added && <Link href="/cart" className="text-sm font-medium text-emerald-700 hover:underline">View cart →</Link>}
+    <div className="mt-7">
+      <div className="flex flex-wrap items-center gap-3">
+        <Stepper value={qty} max={product.stock} onChange={setQty} />
+        <Button
+          size="lg"
+          className="flex-1"
+          onClick={() => {
+            add({ productId: product.id, name: product.name, price: product.price, stock: product.stock, sellerId: product.sellerId, imageUrl: product.imageUrl }, qty);
+            setAdded(qty);
+          }}
+        >
+          Add to bag · {money(product.price * qty)}
+        </Button>
+      </div>
+      {added > 0 && (
+        <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-3xl bg-olive-soft px-5 py-4 ring-1 ring-olive-line">
+          <span className="flex size-8 items-center justify-center rounded-full bg-olive text-white"><CheckIcon /></span>
+          <span className="flex-1 font-semibold text-olive">Added {added} to your bag!</span>
+          <ButtonLink href="/cart" variant="secondary">View bag</ButtonLink>
+          <ButtonLink href="/cart">Check out</ButtonLink>
+        </div>
+      )}
     </div>
   );
 }
 
 /** Approved affiliates can generate (or reuse) their referral link for this product. */
-function AffiliateLinkBox({ productId }: { productId: string }) {
+function AffiliateLinkBox({ product }: { product: Product }) {
   const affiliate = useMyAffiliate();
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
   const create = useMutation({
-    mutationFn: () => api<AffiliateLink>('/affiliate/me/links', { body: { productId } }),
+    mutationFn: () => api<AffiliateLink>('/affiliate/me/links', { body: { productId: product.id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['affiliate', 'links'] }),
   });
 
   if (affiliate.data?.status !== 'APPROVED') return null;
-  const url = create.data ? affiliateUrl(productId, create.data.code) : null;
+  const url = create.data ? affiliateUrl(product.id, create.data.code) : null;
+  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
   return (
-    <Card className="mt-8 border-emerald-200 bg-emerald-50/50">
-      <div className="text-sm font-medium text-emerald-900">Affiliate link</div>
-      <p className="mt-1 text-sm text-stone-600">Share this link. You earn commission on orders placed within 30 days of a click.</p>
+    <div className="mt-8 rounded-3xl bg-sun-soft p-6 ring-1 ring-sun/40">
+      <div className="font-display text-xl font-bold">Share &amp; earn ✦</div>
+      <p className="mt-1 text-sm text-ink-2">Anyone who buys within 30 days of clicking your link earns you a commission.</p>
       {url ? (
-        <div className="mt-3 flex gap-2">
-          <Input readOnly value={url} onFocus={(e) => e.target.select()} className="font-mono text-xs" />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Input readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 font-mono text-xs" />
           <Button
-            variant="secondary"
             onClick={async () => {
               await navigator.clipboard.writeText(url);
               setCopied(true);
             }}
           >
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? 'Copied!' : 'Copy'}
           </Button>
+          {canShare && (
+            <Button variant="secondary" onClick={() => navigator.share({ title: product.name, url }).catch(() => {})}>Share</Button>
+          )}
         </div>
       ) : (
-        <Button className="mt-3" onClick={() => create.mutate()} disabled={create.isPending}>
+        <Button className="mt-4" onClick={() => create.mutate()} disabled={create.isPending}>
           {create.isPending ? 'Creating…' : 'Get my link'}
         </Button>
       )}
-      {create.error && <p className="mt-2 text-sm text-rose-700">{errorMessage(create.error)}</p>}
-    </Card>
+      {create.error && <p className="mt-2 text-sm text-danger">{errorMessage(create.error)}</p>}
+    </div>
+  );
+}
+
+function Related({ product }: { product: Product }) {
+  const names = useCategoryNames();
+  const related = useQuery({
+    queryKey: ['products', product.categoryId, ''],
+    queryFn: () => api<Product[]>(`/products?categoryId=${product.categoryId}`),
+  });
+  const items = (related.data ?? []).filter((p) => p.id !== product.id).slice(0, 4);
+  if (items.length === 0) return null;
+  return (
+    <section className="mt-16">
+      <SectionTitle>You may also like</SectionTitle>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((p) => <ProductCard key={p.id} product={p} categoryName={names[p.categoryId]} />)}
+      </div>
+    </section>
   );
 }
