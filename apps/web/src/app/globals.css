@@ -1,10 +1,49 @@
 @import "tailwindcss";
 
+/* Warm & playful palette. Same values as the "Journey tokens" variables in the Figma file. */
+@theme {
+  --color-cream: #fff7ee;
+  --color-peach: #ffefe3;
+  --color-line: #f5dcc9;
+  --color-line-strong: #ebc3a5;
+  --color-ink: #3b2219;
+  --color-ink-2: #6b4636;
+  --color-ink-3: #8a6553;
+
+  --color-brand: #c4502b;
+  --color-brand-dark: #9f3d1e;
+  --color-brand-soft: #ffede3;
+  --color-brand-line: #f7c6ae;
+
+  --color-sun: #f2a93b;
+  --color-sun-soft: #fff3d1;
+  --color-sun-ink: #9a5b00;
+
+  --color-olive: #5f7a1e;
+  --color-olive-soft: #f2f6e3;
+  --color-olive-line: #d3e2a6;
+
+  --color-teal: #0e7c7b;
+  --color-teal-soft: #e7f5f3;
+
+  --color-danger: #c8304f;
+  --color-danger-soft: #fff0f1;
+  --color-danger-line: #f9c5ce;
+
+  --shadow-soft: 0 10px 30px rgb(140 69 31 / 0.08);
+  --shadow-pop: 0 24px 60px rgb(59 34 25 / 0.25);
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
 }
 
 body {
-  @apply bg-stone-50 text-stone-900;
+  @apply bg-cream text-ink;
+}
+
+::selection {
+  @apply bg-sun-soft text-ink;
 }
