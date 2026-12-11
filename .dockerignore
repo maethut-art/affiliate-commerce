@@ -1,0 +1,12 @@
+# Keep the build context small and secrets out of images.
+**/node_modules
+**/dist
+**/.next
+**/.pglite
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/.DS_Store
+.git
+docs
