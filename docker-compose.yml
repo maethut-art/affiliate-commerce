@@ -1,0 +1,50 @@
+# Runs the whole app: PostgreSQL + API + web.
+#   docker compose up --build      → http://localhost:3000 (API on :4000, docs at /api/docs)
+#   docker compose down -v         → stop and delete the database volume
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: affiliate
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d affiliate"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/affiliate
+      JWT_SECRET: ${JWT_SECRET:-change-me-before-deploying}
+      JWT_EXPIRES_IN: 7d
+      WEB_ORIGIN: http://localhost:3000
+      SEED_DEMO: ${SEED_DEMO:-true}
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000/api
+        NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  db-data:
