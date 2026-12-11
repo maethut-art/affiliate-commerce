@@ -2,16 +2,19 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { appConfig } from './config';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
 
   // Validation pipe and exception filter are registered in CommonModule (APP_PIPE / APP_FILTER).
   app.setGlobalPrefix('api');
+  // Product photos are sent as base64 data URLs, so allow larger JSON bodies than the 100 KB default.
+  app.useBodyParser('json', { limit: '3mb' });
   app.enableCors({ origin: true }); // allow any origin (auth is Bearer token, not cookies)
   app.enableShutdownHooks();
 

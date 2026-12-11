@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { ImageDrop } from '@/components/image-drop';
 import { ProductImage } from '@/components/product-card';
 import { Badge, Button, Empty, ErrorText, Field, Input, Loading, PageHeader, Select, Stat, StatusBadge, Table, Td, Textarea } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -111,7 +112,8 @@ function ProductDrawer({ product, onDone }: { product: Product | null; onDone: (
         description: f.description,
         price: Math.round(Number(f.priceThb) * 100),
         stock: Number(f.stock),
-        ...(f.imageUrl.trim() ? { imageUrl: f.imageUrl.trim() } : {}),
+        // The photo is a base64 data URL and is stored in the database as-is. null removes it.
+        imageUrl: f.imageUrl || (product?.imageUrl ? null : undefined),
       };
       return product ? api(`/seller/products/${product.id}`, { method: 'PATCH', body }) : api('/seller/products', { body });
     },
@@ -137,14 +139,7 @@ function ProductDrawer({ product, onDone }: { product: Product | null; onDone: (
           <button onClick={onDone} aria-label="Close" className="flex size-9 items-center justify-center rounded-full hover:bg-peach">✕</button>
         </div>
         <form id="product-form" className="flex-1 space-y-5 overflow-y-auto px-7 py-6" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-          <div className="flex items-center gap-4">
-            <ProductImage product={{ name: f.name || '?', imageUrl: f.imageUrl.trim() || null }} className="size-24 shrink-0 rounded-2xl" />
-            <div className="flex-1">
-              <Field label="Image" hint="A link (https://…) or a site path like /products/earbuds.jpg">
-                <Input value={f.imageUrl} onChange={set('imageUrl')} placeholder="https://" />
-              </Field>
-            </div>
-          </div>
+          <ImageDrop value={f.imageUrl} onChange={(imageUrl) => setF((prev) => ({ ...prev, imageUrl }))} />
           <Field label="Name"><Input required value={f.name} onChange={set('name')} /></Field>
           <Field label="Category">
             <Select required value={f.categoryId} onChange={set('categoryId')}>
