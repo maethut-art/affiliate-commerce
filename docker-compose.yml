@@ -1,6 +1,7 @@
 # Runs the whole app: PostgreSQL + API + web.
 #   docker compose up --build      → http://localhost:3000 (API on :4000, docs at /api/docs)
 #   docker compose down -v         → stop and delete the database volume
+#   WEB_PORT=3001 docker compose up → use another host port if 3000 is busy (API_PORT for 4000)
 services:
   db:
     image: postgres:16-alpine
@@ -29,7 +30,7 @@ services:
       WEB_ORIGIN: http://localhost:3000
       SEED_DEMO: ${SEED_DEMO:-true}
     ports:
-      - "4000:4000"
+      - "${API_PORT:-4000}:4000"
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +43,7 @@ services:
         NEXT_PUBLIC_API_URL: http://localhost:4000/api
         NEXT_PUBLIC_SITE_URL: http://localhost:3000
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       - api
 
