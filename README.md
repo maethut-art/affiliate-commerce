@@ -29,6 +29,20 @@ An empty database is seeded with demo data. Every demo account uses the password
 
 Other commands: `npm test` runs the API unit and end-to-end tests. `npm run lint:arch` checks the module dependency rules.
 
+## Run with Docker
+
+Runs PostgreSQL, the API and the web app together (needs Docker Desktop or Docker Engine with Compose):
+
+```bash
+docker compose up --build
+```
+
+- Web: http://localhost:3000 · API: http://localhost:4000/api · API docs: http://localhost:4000/api/docs
+- The database is kept in the `db-data` volume. An empty database is seeded with the demo data on first start.
+- `docker compose down -v` stops everything and deletes the database.
+- Set `JWT_SECRET` (and optionally `POSTGRES_PASSWORD`) in your shell or a root `.env` file before deploying anywhere real.
+- `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` are baked into the web build. They are the addresses the browser uses; change them in `docker-compose.yml` (`web.build.args`) if the app is served from another host.
+
 ## Affiliate rules
 
 | | |
