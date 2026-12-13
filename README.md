@@ -39,6 +39,7 @@ docker compose up --build
 
 - Web: http://localhost:3000 · API: http://localhost:4000/api · API docs: http://localhost:4000/api/docs
 - The database is kept in the `db-data` volume. An empty database is seeded with the demo data on first start.
+- `docker compose exec api node dist/reset-db.js` clears all data and loads the demo data again, while the stack keeps running.
 - `docker compose down -v` stops everything and deletes the database.
 - Set `JWT_SECRET` (and optionally `POSTGRES_PASSWORD`) in your shell or a root `.env` file before deploying anywhere real.
 - `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SITE_URL` are baked into the web build. They are the addresses the browser uses; change them in `docker-compose.yml` (`web.build.args`) if the app is served from another host.
