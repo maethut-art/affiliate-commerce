@@ -6,6 +6,7 @@ import { Avatar, Button, Dialog, Empty, ErrorText, Field, Input, Loading, PageHe
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import type { PayableBalance, Payout } from '@/lib/types';
+import { firstError, isBlank, useFormValidation } from '@/lib/validation';
 
 export default function AdminPayoutsPage() {
   const balances = useQuery({ queryKey: ['admin', 'balances'], queryFn: () => api<PayableBalance[]>('/admin/payouts/balances') });
@@ -58,7 +59,18 @@ export default function AdminPayoutsPage() {
 function PayDialog({ b, onClose }: { b: PayableBalance; onClose: () => void }) {
   const qc = useQueryClient();
   const [reference, setReference] = useState('');
+  const v = useFormValidation(
+    { reference },
+    (f) => ({
+      reference: firstError(
+        isBlank(f.reference) && 'Enter the transfer reference from the bank slip',
+        f.reference.trim().length > 100 && 'Reference must be 100 characters or fewer',
+      ),
+    }),
+    { payout_reference_taken: 'reference', reference_required: 'reference' },
+  );
   const pay = useMutation({
+    onError: v.onServerError,
     mutationFn: () => api('/admin/payouts', { body: { affiliateUserId: b.affiliateUserId, reference: reference.trim() } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin'] });
@@ -67,7 +79,7 @@ function PayDialog({ b, onClose }: { b: PayableBalance; onClose: () => void }) {
   });
   return (
     <Dialog open title={`Pay ${b.displayName}`} onClose={onClose}>
-      <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); pay.mutate(); }}>
+      <form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); if (v.check(e)) pay.mutate(); }}>
         <div className="rounded-3xl bg-cream p-5">
           <div className="font-display text-4xl font-extrabold tabular-nums">{money(b.amount)}</div>
           <div className="mt-1 text-sm text-ink-3">{b.commissionCount} approved commission{b.commissionCount === 1 ? '' : 's'}</div>
@@ -77,14 +89,14 @@ function PayDialog({ b, onClose }: { b: PayableBalance; onClose: () => void }) {
             <dt className="text-ink-3">Name</dt><dd className="font-semibold">{b.bankAccountName}</dd>
           </dl>
         </div>
-        <Field label="Transfer reference" hint="From your bank’s transfer slip.">
-          <Input autoFocus required value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. KB-20261209-0042" />
+        <Field label="Transfer reference" hint="From your bank’s transfer slip. Each reference can be used once." error={v.errors.reference}>
+          <Input name="reference" autoFocus required maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. KB-20261209-0042" />
         </Field>
         <p className="rounded-2xl bg-sun-soft px-4 py-3 text-sm text-sun-ink">⚠ Make the bank transfer first. Marking as paid can’t be undone.</p>
-        <ErrorText error={pay.error} />
+        <ErrorText error={v.formError(pay.error)} />
         <div className="flex gap-3">
           <Button type="button" variant="secondary" size="lg" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="lg" className="flex-1" disabled={pay.isPending || !reference.trim()}>{pay.isPending ? 'Saving…' : 'Mark as paid'}</Button>
+          <Button type="submit" size="lg" className="flex-1" disabled={pay.isPending}>{pay.isPending ? 'Saving…' : 'Mark as paid'}</Button>
         </div>
       </form>
     </Dialog>

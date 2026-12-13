@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useCategories, useCategoryNames } from '@/lib/queries';
 import type { Order, Product } from '@/lib/types';
+import { firstError, hasAtMostDecimals, isBlank, isWholeNumber, MAX_PRICE_THB, MAX_STOCK, useFormValidation } from '@/lib/validation';
 import { useAuth } from '@/stores/auth';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -92,10 +93,39 @@ export default function SellerProductsPage() {
   );
 }
 
+type ProductFields = { name: string; categoryId: string; description: string; priceThb: string; stock: string; imageUrl: string };
+
+/** `others` = the seller's other products, so a duplicate name is caught before saving. */
+const validateProduct = (f: ProductFields, others: Product[]) => {
+  const name = f.name.trim().toLowerCase();
+  const price = Number(f.priceThb);
+  return {
+    name: firstError(
+      isBlank(f.name) && 'Enter a product name',
+      f.name.trim().length > 200 && 'Name must be 200 characters or fewer',
+      others.some((p) => p.name.trim().toLowerCase() === name) && 'You already have a product with this name',
+    ),
+    categoryId: firstError(!f.categoryId && 'Choose a category'),
+    priceThb: firstError(
+      isBlank(f.priceThb) && 'Enter a price',
+      !hasAtMostDecimals(f.priceThb, 2) && 'Use a number with up to 2 decimals, e.g. 199 or 199.50',
+      price <= 0 && 'Price must be more than ฿0',
+      price > MAX_PRICE_THB && `Price must be at most ฿${MAX_PRICE_THB.toLocaleString()}`,
+    ),
+    stock: firstError(
+      isBlank(f.stock) && 'Enter how many you have',
+      !isWholeNumber(f.stock) && 'Stock must be a whole number (0 or more)',
+      Number(f.stock) > MAX_STOCK && `Stock must be at most ${MAX_STOCK.toLocaleString()}`,
+    ),
+    description: firstError(f.description.length > 5000 && 'Description must be 5,000 characters or fewer'),
+  };
+};
+
 function ProductDrawer({ product, onDone }: { product: Product | null; onDone: () => void }) {
   const qc = useQueryClient();
   const { data: categories } = useCategories();
-  const [f, setF] = useState({
+  const others = (qc.getQueryData<Product[]>(['seller', 'products']) ?? []).filter((p) => p.id !== product?.id);
+  const [f, setF] = useState<ProductFields>({
     name: product?.name ?? '',
     categoryId: product?.categoryId ?? '',
     description: product?.description ?? '',
@@ -104,12 +134,14 @@ function ProductDrawer({ product, onDone }: { product: Product | null; onDone: (
     imageUrl: product?.imageUrl ?? '',
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const v = useFormValidation(f, (values) => validateProduct(values, others), { product_name_taken: 'name' });
   const save = useMutation({
+    onError: v.onServerError,
     mutationFn: () => {
       const body = {
-        name: f.name,
+        name: f.name.trim(),
         categoryId: f.categoryId,
-        description: f.description,
+        description: f.description.trim(),
         price: Math.round(Number(f.priceThb) * 100),
         stock: Number(f.stock),
         // The photo is a base64 data URL and is stored in the database as-is. null removes it.
@@ -138,21 +170,21 @@ function ProductDrawer({ product, onDone }: { product: Product | null; onDone: (
           <h2 className="font-display text-2xl font-bold">{product ? 'Edit product' : 'New product'}</h2>
           <button onClick={onDone} aria-label="Close" className="flex size-9 items-center justify-center rounded-full hover:bg-peach">✕</button>
         </div>
-        <form id="product-form" className="flex-1 space-y-5 overflow-y-auto px-7 py-6" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <form id="product-form" noValidate className="flex-1 space-y-5 overflow-y-auto px-7 py-6" onSubmit={(e) => { e.preventDefault(); if (v.check(e)) save.mutate(); }}>
           <ImageDrop value={f.imageUrl} onChange={(imageUrl) => setF((prev) => ({ ...prev, imageUrl }))} />
-          <Field label="Name"><Input required value={f.name} onChange={set('name')} /></Field>
-          <Field label="Category">
-            <Select required value={f.categoryId} onChange={set('categoryId')}>
+          <Field label="Name" error={v.errors.name}><Input name="name" required maxLength={200} value={f.name} onChange={set('name')} /></Field>
+          <Field label="Category" error={v.errors.categoryId}>
+            <Select name="categoryId" required value={f.categoryId} onChange={set('categoryId')}>
               <option value="" disabled>Choose…</option>
               {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Price (THB)"><Input required type="number" min={0.01} step={0.01} value={f.priceThb} onChange={set('priceThb')} /></Field>
-            <Field label="Stock"><Input required type="number" min={0} step={1} value={f.stock} onChange={set('stock')} /></Field>
+            <Field label="Price (THB)" error={v.errors.priceThb}><Input name="priceThb" required inputMode="decimal" value={f.priceThb} onChange={set('priceThb')} placeholder="0.00" /></Field>
+            <Field label="Stock" error={v.errors.stock}><Input name="stock" required inputMode="numeric" value={f.stock} onChange={set('stock')} /></Field>
           </div>
-          <Field label="Description"><Textarea value={f.description} onChange={set('description')} rows={5} /></Field>
-          <ErrorText error={save.error} />
+          <Field label="Description (optional)" error={v.errors.description} hint={`${f.description.length.toLocaleString()} / 5,000`}><Textarea name="description" value={f.description} onChange={set('description')} rows={5} /></Field>
+          <ErrorText error={v.formError(save.error)} />
         </form>
         <div className="flex gap-3 border-t border-line px-7 py-5">
           <Button type="button" variant="secondary" size="lg" onClick={onDone}>Cancel</Button>
