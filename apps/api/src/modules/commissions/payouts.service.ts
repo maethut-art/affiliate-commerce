@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { RuleViolation } from '../../common/exceptions/domain.exception';
+import { ConflictError, RuleViolation } from '../../common/exceptions/domain.exception';
 import { CommissionsRepository } from './commissions.repository';
 import { assertPayable } from './commissions.rules';
 import type { Payout } from './entities/payout.entity';
@@ -21,6 +21,9 @@ export class PayoutsService {
   async pay(adminId: string, affiliateUserId: string, reference: string): Promise<Payout> {
     const ref = reference.trim();
     if (!ref) throw new RuleViolation('Transfer reference is required', 'reference_required');
+    if (await this.payouts.existsWithReference(ref)) {
+      throw new ConflictError('This transfer reference was already used for another payout', 'payout_reference_taken');
+    }
     const payable = await this.commissions.listPayable(affiliateUserId);
     if (payable.length === 0) throw new RuleViolation('Nothing to pay for this affiliate', 'nothing_to_pay');
     payable.forEach(assertPayable);

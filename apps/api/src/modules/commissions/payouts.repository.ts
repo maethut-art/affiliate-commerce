@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { ConflictError } from '../../common/exceptions/domain.exception';
 import { DRIZZLE, type Database } from '../../database/database.constants';
 import { affiliates } from '../affiliates/entities/affiliate.entity';
@@ -33,6 +33,16 @@ export class PayoutsRepository {
         throw new ConflictError('Payable commissions changed, please reload and try again', 'stale_payout');
       }
     });
+  }
+
+  /** Same reference ignoring case, so one bank transfer can't be recorded twice. */
+  async existsWithReference(reference: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: payouts.id })
+      .from(payouts)
+      .where(eq(sql`lower(${payouts.reference})`, reference.toLowerCase()))
+      .limit(1);
+    return !!row;
   }
 
   async list(affiliateUserId?: string): Promise<PayoutView[]> {

@@ -110,3 +110,36 @@ it('voids the commission when the order is cancelled, and suspended affiliates s
   expect((await call('PUT', '/admin/commission-rates/default', admin, { bps: 9000 })).status).toBe(400);
   expect((await call('PUT', '/admin/commission-rates/categories/food', admin, { bps: 1200 })).body.byCategory.food).toBe(1200);
 });
+
+it('rejects missing, blank, too-similar and duplicate values', async () => {
+  const admin = await login('admin@demo.test');
+  const seller = await login('seller@demo.test');
+  const aff = await login('affiliate@demo.test');
+  const affId = (await call('GET', '/auth/me', aff)).body.id;
+
+  // Register: required fields, password not like email/name, unique email (any case)
+  const reg = (body: object) => call('POST', '/auth/register', undefined, { role: 'BUYER', ...body });
+  expect((await reg({ email: 'pim@test.dev', password: 'blue-river-42', name: '   ' })).status).toBe(400);
+  expect((await reg({ email: 'pim@test.dev', password: 'pim-is-great', name: 'Pim' })).body.code).toBe('password_too_similar');
+  expect((await reg({ email: 'nid@test.dev', password: 'Nidnoi2026!', name: 'Nidnoi Kaew' })).body.code).toBe('password_too_similar');
+  expect((await reg({ email: ' BUYER@demo.test ', password: 'blue-river-42', name: 'Copy' })).body.code).toBe('email_taken');
+
+  // Products: unique name within the seller's shop, number limits
+  const mine = (await call('GET', '/seller/products', seller)).body;
+  const draft = { categoryId: mine[0].categoryId, description: '', price: 10_000, stock: 1 };
+  const dup = await call('POST', '/seller/products', seller, { ...draft, name: `  ${mine[0].name.toUpperCase()} ` });
+  expect(dup).toMatchObject({ status: 409, body: { code: 'product_name_taken' } });
+  expect((await call('PATCH', `/seller/products/${mine[1].id}`, seller, { name: mine[0].name })).status).toBe(409);
+  expect((await call('PATCH', `/seller/products/${mine[0].id}`, seller, { name: mine[0].name })).status).toBe(200); // keeping its own name is fine
+  expect((await call('POST', '/seller/products', seller, { ...draft, name: 'Too pricey', price: 100_000_001 })).status).toBe(400);
+  expect((await call('POST', '/seller/products', seller, { ...draft, name: 'Too many', stock: 100_001 })).status).toBe(400);
+  expect((await call('POST', '/seller/products', seller, { ...draft, name: '   ' })).status).toBe(400);
+
+  // Affiliates: one bank account per affiliate
+  const other = (await reg({ email: 'ploy@test.dev', password: 'blue-river-42', name: 'Ploy' })).body.accessToken;
+  const application = { displayName: 'Ploy', channelType: 'TIKTOK', channelUrl: 'https://tiktok.com/@ploy', bankName: 'KBank', bankAccountNo: '1234567890', bankAccountName: 'Ploy' };
+  expect((await call('POST', '/affiliate/me/apply', other, application)).body.code).toBe('bank_account_taken');
+
+  // Payouts: a transfer reference can only be used once (TRF-0001 was used in the first test)
+  expect((await call('POST', '/admin/payouts', admin, { affiliateUserId: affId, reference: ' trf-0001 ' })).body.code).toBe('payout_reference_taken');
+});

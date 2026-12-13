@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, ilike, inArray, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../database/database.constants';
 import { type Product, products } from './entities/product.entity';
 
@@ -25,6 +25,16 @@ export class ProductsRepository {
 
   async findById(id: string): Promise<Product | null> {
     const [row] = await this.db.select().from(products).where(eq(products.id, id)).limit(1);
+    return row ?? null;
+  }
+
+  /** Same seller, same name ignoring case and surrounding spaces. */
+  async findBySellerAndName(sellerId: string, name: string): Promise<Product | null> {
+    const [row] = await this.db
+      .select()
+      .from(products)
+      .where(and(eq(products.sellerId, sellerId), eq(sql`lower(trim(${products.name}))`, name.trim().toLowerCase())))
+      .limit(1);
     return row ?? null;
   }
 
