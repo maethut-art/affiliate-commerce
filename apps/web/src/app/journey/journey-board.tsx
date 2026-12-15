@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Badge, Button, Card, PageHeader, cx } from '@/components/ui';
+import { Badge, Button, Card, CheckIcon, PageHeader, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEMO_ACCOUNTS, PREVIEW_PARAM } from '@/lib/preview';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
@@ -80,13 +80,26 @@ export function JourneyBoard() {
         })}
       </div>
 
-      <div className="mb-8 flex items-center gap-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={journey.image} alt="" className="size-16 rounded-2xl object-cover" />
-        <div>
-          <h2 className="font-display text-3xl font-bold tracking-tight">{journey.label} journey</h2>
-          <p className="text-ink-2">{journey.who}</p>
+      <div className="mb-8 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <div className="flex items-start gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={journey.image} alt="" className="size-16 rounded-2xl object-cover" />
+          <div>
+            <h2 className="font-display text-3xl font-bold tracking-tight">{journey.label} journey</h2>
+            <p className="text-ink-2">{journey.who}</p>
+          </div>
         </div>
+        <Card className="bg-sun-soft/60 py-5">
+          <h3 className="text-xs font-semibold tracking-wide text-sun-ink uppercase">{journey.label} duties</h3>
+          <ul className="mt-3 space-y-2">
+            {journey.duties.map((d) => (
+              <li key={d} className="flex gap-2.5 text-[15px]">
+                <CheckIcon className="mt-1 size-4 shrink-0 text-brand" />
+                <span>{d}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
 
       <ol className="relative space-y-6 before:absolute before:top-6 before:bottom-6 before:left-[19px] before:w-[3px] before:rounded-full before:bg-line">
@@ -118,6 +131,21 @@ function StepCard({ n, step, src, openHref, changed, now, frameKey }: {
       <Card className={cx('h-fit', changed.length > 0 && 'ring-2 ring-sun')}>
         <h3 className="font-display text-xl font-bold">{step.title}</h3>
         <p className="mt-1 text-ink-2">{step.body}</p>
+        <div className="mt-4">
+          <div className="text-xs font-semibold tracking-wide text-ink-3 uppercase">What they do</div>
+          <ul className="mt-1.5 space-y-1 text-[15px]">
+            {step.does.map((d) => (
+              <li key={d} className="flex gap-2">
+                <span className="mt-2 size-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
+                <span>{d}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-3 rounded-2xl bg-cream px-3.5 py-2.5 text-sm">
+          <span className="font-semibold">What happens next → </span>
+          <span className="text-ink-2">{step.then}</span>
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded-lg bg-cream px-2 py-1 font-mono text-xs">{step.path.replace('{productId}', ':id')}</span>
 <Badge tone="teal">{step.as ? `as ${DEMO_ACCOUNTS[step.as].label.toLowerCase()} · ${DEMO_ACCOUNTS[step.as].email}` : 'as a guest'}</Badge>
