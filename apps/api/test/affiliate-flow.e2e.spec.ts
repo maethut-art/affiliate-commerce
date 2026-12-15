@@ -206,3 +206,15 @@ it('rejects missing, blank, too-similar and duplicate values', async () => {
   // Payouts: a transfer reference can only be used once (TRF-0001 was used in the first test)
   expect((await call('POST', '/admin/payouts', admin, { affiliateUserId: affId, reference: ' trf-0001 ' })).body.code).toBe('payout_reference_taken');
 });
+
+it('finds products by product name or shop name, and lists one shop’s products', async () => {
+  const names = (rows: any[]) => rows.map((p) => p.name).sort();
+  const byShop = (await call('GET', '/products?q=chiang%20MAI')).body;
+  expect(names(byShop)).toEqual(['Celadon Ceramic Mug', 'Dried Mango Gift Box', 'Hand-woven Cotton Shirt', 'Rattan Storage Basket']);
+  expect(byShop.every((p: any) => p.sellerName === 'Chiang Mai Craft')).toBe(true);
+
+  const [mango] = (await call('GET', '/products?q=mango')).body;
+  expect(mango).toMatchObject({ name: 'Dried Mango Gift Box', sellerName: 'Chiang Mai Craft' });
+  expect(names((await call('GET', `/products?sellerId=${mango.sellerId}`)).body)).toEqual(names(byShop));
+  expect((await call('GET', '/products?sellerId=not-a-uuid')).status).toBe(400);
+});

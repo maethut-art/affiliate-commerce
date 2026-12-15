@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../database/database.constants';
+import { users } from '../users/entities/user.entity';
 import { type Product, products } from './entities/product.entity';
+
+/** A product with the name of the shop that sells it. */
+export type ProductListItem = Product & { sellerName: string };
 
 export interface ProductFilter {
   categoryId?: string;
@@ -14,13 +18,23 @@ export interface ProductFilter {
 export class ProductsRepository {
   constructor(@Inject(DRIZZLE) private readonly db: Database) {}
 
-  list(filter: ProductFilter): Promise<Product[]> {
+  /** `q` matches the product name or the shop's name, so a search finds a shop's products too. */
+  list(filter: ProductFilter): Promise<ProductListItem[]> {
     const where: SQL[] = [];
     if (filter.categoryId) where.push(eq(products.categoryId, filter.categoryId));
     if (filter.sellerId) where.push(eq(products.sellerId, filter.sellerId));
     if (filter.activeOnly) where.push(eq(products.active, true));
-    if (filter.q) where.push(ilike(products.name, `%${filter.q.replace(/[%_\\]/g, '\\$&')}%`));
-    return this.db.select().from(products).where(and(...where)).orderBy(desc(products.createdAt)).limit(200);
+    if (filter.q) {
+      const pattern = `%${filter.q.replace(/[%_\\]/g, '\\$&')}%`;
+      where.push(or(ilike(products.name, pattern), ilike(users.name, pattern))!);
+    }
+    return this.db
+      .select({ ...getTableColumns(products), sellerName: users.name })
+      .from(products)
+      .innerJoin(users, eq(users.id, products.sellerId))
+      .where(and(...where))
+      .orderBy(desc(products.createdAt))
+      .limit(200);
   }
 
   async findById(id: string): Promise<Product | null> {

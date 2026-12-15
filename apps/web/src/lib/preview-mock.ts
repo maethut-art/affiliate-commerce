@@ -49,9 +49,11 @@ const CATEGORIES: Category[] = [
   { id: 'food', name: 'Food & Snacks' },
 ];
 
-const product = (n: number, name: string, categoryId: string, price: number, stock: number, image: string, description: string, extra: Partial<Product> = {}): Product => ({
-  id: uuid(2, n), sellerId: MOCK_USERS.seller.id, categoryId, name, description, price, stock, imageUrl: image, active: true, createdAt: at(30 - n), ...extra,
-});
+const SHOP_NAMES: Record<string, string> = { [MOCK_USERS.seller.id]: MOCK_USERS.seller.name, [SELLER_2]: 'Chiang Mai Craft' };
+const product = (n: number, name: string, categoryId: string, price: number, stock: number, image: string, description: string, extra: Partial<Product> = {}): Product => {
+  const p = { id: uuid(2, n), sellerId: MOCK_USERS.seller.id, categoryId, name, description, price, stock, imageUrl: image, active: true, createdAt: at(30 - n), ...extra };
+  return { ...p, sellerName: SHOP_NAMES[p.sellerId] };
+};
 
 const PRODUCTS: Product[] = [
   product(1, 'Thai Herbal Face Serum', 'beauty', 45_000, 24, art('🧴', '#fde2cf', '#f7b48a'), 'Lemongrass and turmeric serum, made in small batches in Chiang Mai. 30 ml.'),
@@ -190,8 +192,12 @@ function route(account: DemoAccount | 'guest', method: string, path: string): un
 
   if (p === '/categories') return CATEGORIES;
   if (p === '/products') {
+    // Same as the API: q matches the product name or the shop name.
     const text = (q.get('q') ?? '').toLowerCase();
-    return PRODUCTS.filter((x) => x.active && (!q.get('categoryId') || x.categoryId === q.get('categoryId')) && x.name.toLowerCase().includes(text));
+    return PRODUCTS.filter((x) => x.active
+      && (!q.get('categoryId') || x.categoryId === q.get('categoryId'))
+      && (!q.get('sellerId') || x.sellerId === q.get('sellerId'))
+      && (x.name.toLowerCase().includes(text) || (x.sellerName ?? '').toLowerCase().includes(text)));
   }
   const productMatch = p.match(/^\/products\/([^/]+)$/);
   if (productMatch) return PRODUCTS.find((x) => x.id === productMatch[1]) ?? PRODUCTS[1];
