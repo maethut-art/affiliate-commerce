@@ -14,7 +14,6 @@ export function Footer() {
           <Link href="/" className="hover:text-white">Shop</Link>
           <Link href="/register" className="hover:text-white">Sell with us</Link>
           <Link href="/affiliate" className="hover:text-white">Earn with links</Link>
-          <Link href="/journey" className="hover:text-white">Platform journeys</Link>
           <Link href="/process" className="hover:text-white">How it works</Link>
         </nav>
       </div>

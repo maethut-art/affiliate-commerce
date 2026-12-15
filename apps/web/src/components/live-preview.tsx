@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type DemoAccount, PREVIEW_PARAM } from '@/lib/preview';
 
-/** A live preview of a real page, used by /journey and /process. */
+/** A live preview of a real page, used by /process. */
 
 const PREVIEW_WIDTH = 1280;
 const PREVIEW_HEIGHT = 800;

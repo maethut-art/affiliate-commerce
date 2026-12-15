@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { LivePreview, previewSrc } from '@/components/live-preview';
-import { Badge, ButtonLink, Card, PageHeader, StatusBadge, cx } from '@/components/ui';
+import { Badge, Card, PageHeader, StatusBadge, cx } from '@/components/ui';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
 import { type Actor, ACTORS, type Flow, FLOWS, type ProcessStep, type StateValue } from './flows';
 
@@ -25,7 +25,6 @@ export function ProcessBoard() {
       <PageHeader
         title="How the platform works"
         description="Each process from start to finish, across every role: who does what, and what the platform does next. Previews show each person’s real screen with example data."
-        actions={<ButtonLink href="/journey" variant="secondary">Journeys by role →</ButtonLink>}
       />
 
       <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Processes">

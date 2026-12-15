@@ -1,7 +1,7 @@
 import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 
 /**
- * Journey previews. The /journey page embeds real pages in iframes with ?preview_as=<account>.
+ * Page previews. The /process page embeds real pages in iframes with ?preview_as=<account>.
  * Inside such an iframe the app keeps login, bag and referral in memory only, acts as that demo
  * account and reads mock data (lib/preview-mock.ts) instead of calling the API. So every preview
  * shows a full screen instantly, and the real session and data are never touched.
@@ -18,7 +18,7 @@ export const DEMO_ACCOUNTS = {
 } as const;
 export type DemoAccount = keyof typeof DEMO_ACCOUNTS;
 
-/** 'guest', a demo account, or null when this page is not a journey preview. Only honoured inside an iframe. */
+/** 'guest', a demo account, or null when this page is not a preview. Only honoured inside an iframe. */
 export const previewAs: DemoAccount | 'guest' | null = (() => {
   if (typeof window === 'undefined' || window.self === window.top) return null;
   const v = new URLSearchParams(window.location.search).get(PREVIEW_PARAM);
@@ -35,5 +35,5 @@ const memoryStorage: StateStorage = {
   removeItem: (k) => void memory.delete(k),
 };
 
-/** Storage for persisted stores: localStorage normally, memory inside a journey preview. */
+/** Storage for persisted stores: localStorage normally, memory inside a preview. */
 export const appStorage = () => createJSONStorage(() => (previewAs ? memoryStorage : localStorage));

@@ -1,5 +1,5 @@
 /**
- * Mock data for /journey previews. Inside a preview (lib/preview.ts) `api()` answers from here
+ * Mock data for /process previews. Inside a preview (lib/preview.ts) `api()` answers from here
  * instead of calling the API, so every step shows a full, realistic screen instantly and the
  * same way every time. Nothing here is ever sent to or saved by the API.
  */

@@ -7,7 +7,7 @@ import { MOCK_CART, MOCK_USERS } from '@/lib/preview-mock';
 import { useAuth } from '@/stores/auth';
 import { useCart } from '@/stores/cart';
 
-// Inside a /journey preview, act as the requested demo account with a full bag. These stores are
+// Inside a /process preview, act as the requested demo account with a full bag. These stores are
 // memory-only in previews, so this never touches the real session.
 if (previewAs && previewAs !== 'guest') {
   useAuth.setState({ token: 'preview', user: MOCK_USERS[previewAs] });
