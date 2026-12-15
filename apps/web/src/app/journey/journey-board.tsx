@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { DEMO_ACCOUNTS, PREVIEW_PARAM } from '@/lib/preview';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
 import type { Product } from '@/lib/types';
-import { type CodeChanges, type Journey, type JourneyStep, JOURNEYS, SHARED_FILES, touches } from './journeys';
+import { type CodeChanges, type Journey, type JourneyStep, JOURNEYS, touches } from './journeys';
 
 const PREVIEW_WIDTH = 1280;
 const PREVIEW_HEIGHT = 800;
@@ -29,11 +29,6 @@ const shortPath = (p: string) => p.replace(/^apps\/(web|api)\/src\//, '$1/');
 
 /** The page as the step's account sees it, signed in inside the preview only (see lib/preview.ts). */
 const previewSrc = (path: string, step: JourneyStep) => `${path}${path.includes('?') ? '&' : '?'}${PREVIEW_PARAM}=${step.as ?? 'guest'}`;
-
-/** Every journey step a changed file belongs to. */
-function stepsTouchedBy(path: string) {
-  return JOURNEYS.flatMap((j) => j.steps.map((s, i) => ({ journey: j, step: s, n: i + 1 }))).filter((x) => touches(path, x.step.files));
-}
 
 export function JourneyBoard() {
   const [journeyId, setJourneyId] = useState<Journey['id']>('shopper');
@@ -65,9 +60,8 @@ export function JourneyBoard() {
         actions={<Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>Reload previews</Button>}
       />
 
-      <LiveChanges changes={data} loading={changes.isPending} />
 
-      <div className="mt-10 mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Journeys">
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Journeys">
         {JOURNEYS.map((j) => {
           const editing = j.steps.some((s) => changedIn(s).length > 0);
           return (
@@ -110,76 +104,6 @@ export function JourneyBoard() {
         ))}
       </ol>
     </>
-  );
-}
-
-const STATUS_TONE = { modified: 'sun', added: 'olive', untracked: 'olive', renamed: 'teal', deleted: 'red' } as const;
-
-function LiveChanges({ changes, loading }: { changes: CodeChanges | null; loading: boolean }) {
-  if (loading) return null;
-  if (!changes) {
-    return (
-      <Card className="mt-6 bg-peach py-4 text-sm text-ink-2">
-        Live code tracking is available when the web app runs in development (<code className="font-mono">npm run dev:web</code>). The previews below still show the real pages.
-      </Card>
-    );
-  }
-  const { files, commits, now, branch } = changes;
-  return (
-    <Card className="mt-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="relative flex size-3">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-olive opacity-60" />
-          <span className="relative inline-flex size-3 rounded-full bg-olive" />
-        </span>
-        <h2 className="font-display text-xl font-bold">Live code changes</h2>
-        <span className="rounded-lg bg-cream px-2 py-1 font-mono text-xs">{branch}</span>
-        <span className="text-sm text-ink-3">Checks every {POLL_MS / 1000}s</span>
-      </div>
-
-      {files.length === 0 ? (
-        <p className="mt-3 text-sm text-ink-2">No uncommitted changes. Edit a page and it shows up here — and on its journey step — within a few seconds.</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-line">
-          {files.slice(0, 10).map((f) => {
-            const steps = stepsTouchedBy(f.path);
-            const shared = touches(f.path, SHARED_FILES);
-            return (
-              <li key={f.path} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm">
-                <Badge tone={STATUS_TONE[f.status]}>{f.status}</Badge>
-                <span className="min-w-0 font-mono text-xs break-all">{shortPath(f.path)}</span>
-                <span className={cx('text-xs', f.modifiedAt !== null && now - f.modifiedAt < 60_000 ? 'font-semibold text-sun-ink' : 'text-ink-3')}>{ago(f.modifiedAt, now)}</span>
-                <span className="ml-auto flex flex-wrap gap-1.5">
-                  {shared && <Badge tone="brand">Shared · every page</Badge>}
-                  {steps.map((x) => <Badge key={`${x.journey.id}-${x.n}`} tone="gray">{x.journey.label} {x.n}</Badge>)}
-                  {!shared && steps.length === 0 && <span className="text-xs text-ink-3">not on a journey</span>}
-                </span>
-              </li>
-            );
-          })}
-          {files.length > 10 && <li className="py-2.5 text-sm text-ink-3">…and {files.length - 10} more</li>}
-        </ul>
-      )}
-
-      {commits.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm font-semibold text-ink-2">Recent commits</summary>
-          <ul className="mt-3 space-y-2 text-sm">
-            {commits.map((c) => {
-              const journeys = JOURNEYS.filter((j) => c.files.some((f) => j.steps.some((s) => touches(f, s.files))));
-              return (
-                <li key={c.hash} className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg bg-cream px-2 py-0.5 font-mono text-xs">{c.hash}</span>
-                  <span className="min-w-0 flex-1">{c.subject}</span>
-                  {journeys.map((j) => <Badge key={j.id} tone="gray">{j.label}</Badge>)}
-                  <span className="text-xs text-ink-3">{c.when}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      )}
-    </Card>
   );
 }
 
