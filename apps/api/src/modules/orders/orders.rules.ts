@@ -2,7 +2,8 @@
  * Pure order rules: no I/O, no framework. Unit-tested in orders.rules.spec.ts.
  */
 import { ForbiddenError, RuleViolation } from '../../common/exceptions/domain.exception';
-import { applyRate } from '../../common/utils/money';
+import type { FeeSettings } from '../fees/entities/fee-settings.entity';
+import { calculateFees } from '../fees/fees.rules';
 import type { Order, OrderItem, OrderStatus } from './entities/order.entity';
 
 export type OrderActor = 'BUYER' | 'SELLER';
@@ -25,7 +26,8 @@ export interface CartLine {
 
 /**
  * Splits a cart into one order per seller (payment is simulated as captured at checkout).
- * `gpBpsFor` gives the platform's GP rate for a category; it is kept on each item.
+ * `gpBpsFor` gives the platform's GP rate for a category; it is kept on each item. The platform's
+ * fees (GP, transaction fee, order fee, VAT) are worked out per order with `fees` and kept on it.
  */
 export function buildOrders(params: {
   buyerId: string;
@@ -33,10 +35,11 @@ export function buildOrders(params: {
   products: OrderableProduct[];
   refCode: string | null;
   gpBpsFor: (categoryId: string) => number;
+  fees: FeeSettings;
   newId: () => string;
   now: Date;
 }): Order[] {
-  const { buyerId, products, refCode, gpBpsFor, newId, now } = params;
+  const { buyerId, products, refCode, gpBpsFor, fees, newId, now } = params;
   if (params.lines.length === 0) throw new RuleViolation('Cart is empty', 'empty_cart');
 
   const qtyByProduct = new Map<string, number>();
@@ -66,7 +69,7 @@ export function buildOrders(params: {
     status: 'PAID' as const,
     items,
     total: items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0),
-    gpAmount: items.reduce((sum, i) => sum + applyRate(i.unitPrice * i.quantity, i.gpBps), 0),
+    ...calculateFees(items.map((i) => ({ lineTotal: i.unitPrice * i.quantity, gpBps: i.gpBps })), fees),
     refCode,
     createdAt: now,
     updatedAt: now,

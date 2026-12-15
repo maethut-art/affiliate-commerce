@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { EventBus } from '../../common/events/event-bus.service';
 import { ConflictError, NotFoundError } from '../../common/exceptions/domain.exception';
 import { gpRateFor } from '../fees/fees.rules';
+import { FeeSettingsService } from '../fees/fee-settings.service';
 import { GpRatesService } from '../fees/gp-rates.service';
 import { ProductsService } from '../products/products.service';
 import type { Order, OrderStatus } from './entities/order.entity';
@@ -15,18 +16,20 @@ export class OrdersService {
     private readonly orders: OrdersRepository,
     private readonly products: ProductsService,
     private readonly gp: GpRatesService,
+    private readonly feeSettings: FeeSettingsService,
     private readonly events: EventBus,
   ) {}
 
   async checkout(buyerId: string, lines: CartLine[], refCode: string | null): Promise<Order[]> {
     const products = await this.products.findManyByIds([...new Set(lines.map((l) => l.productId))]);
-    const gp = await this.gp.getTable();
+    const [gp, fees] = await Promise.all([this.gp.getTable(), this.feeSettings.get()]);
     const orders = buildOrders({
       buyerId,
       lines,
       products,
       refCode: refCode?.trim() || null,
       gpBpsFor: (categoryId) => gpRateFor(gp, categoryId),
+      fees,
       newId: randomUUID,
       now: new Date(),
     });

@@ -67,7 +67,16 @@ Commission:  PENDING ──admin approve (order COMPLETED)──▶ APPROVED ─
 4. No commission is created for self-referrals (the affiliate is the buyer or the seller), unknown codes, links of affiliates who are not approved, or orders with no campaign product.
 5. Seller ships → buyer confirms receipt → the admin approves the commission → the admin records a bank transfer reference → all approved commissions of that affiliate become PAID in one payout.
 
-**Who sets what.** Sellers run affiliate campaigns (Seller center → Affiliate campaigns): a name, a start and end, and a commission of 1–50% on each chosen product. A product can be in only one campaign at a time, and the seller pays the commission. Separately, the admin sets the **GP** (GP rates page): the platform's fee on every sale, as a default plus per-category overrides. Each order stores its GP, and the seller's order shows `total − GP − affiliate commission` as what they receive.
+**Who sets what.** Sellers run affiliate campaigns (Seller center → Affiliate campaigns): a name, a start and end, and a commission of 1–50% on each chosen product. A product can be in only one campaign at a time, and the seller pays the commission. Separately, the admin sets the **platform fees** (Admin → Fees), charged on every sale like Shopee:
+
+| Fee | How it's worked out | Demo value |
+|---|---|---|
+| Commission fee (GP) | item price × qty × category rate (or the default) | 5%; electronics 3%, beauty 10% |
+| Transaction fee | order total × rate | 3% |
+| Fee per order | flat amount | ฿1 |
+| VAT | (GP + transaction fee + fee per order) × rate | 7% |
+
+Each part is rounded down to the satang and stored on the order at checkout. The seller's order shows what they receive: `total − GP − transaction fee − fee per order − VAT − affiliate commission`.
 
 All money is stored as integer **satang** and all rates as **basis points** (500 = 5%).
 
@@ -86,8 +95,8 @@ apps/api/src/
     users/             user accounts
     categories/        product categories
     products/          catalog + seller product management
-    fees/              GP rates (the platform's fee per category)
-    orders/            checkout (one order per seller, GP stored per item), order status
+    fees/              platform fees: GP per category, transaction fee, fee per order, VAT
+    orders/            checkout (one order per seller, fees stored on the order), order status
     affiliates/        applications, admin approval, links, clicks
     campaigns/         sellers' affiliate campaigns: commission per product, with dates
     commissions/       commission transactions (at campaign rates), payouts

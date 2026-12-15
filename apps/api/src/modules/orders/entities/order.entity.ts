@@ -12,8 +12,16 @@ export const orders = pgTable(
     sellerId: uuid('seller_id').notNull().references(() => users.id),
     status: text('status', { enum: ORDER_STATUSES }).notNull(),
     total: integer('total').notNull(),
-    /** satang: the platform's GP on this order, kept from what the seller receives */
+    /**
+     * Platform fees, fixed at checkout and kept from what the seller receives (all satang):
+     * GP per item category, a transaction fee on the total, a flat order fee, and VAT on those three.
+     */
     gpAmount: integer('gp_amount').notNull().default(0),
+    paymentFeeBps: integer('payment_fee_bps').notNull().default(0),
+    paymentFeeAmount: integer('payment_fee_amount').notNull().default(0),
+    orderFeeAmount: integer('order_fee_amount').notNull().default(0),
+    vatBps: integer('vat_bps').notNull().default(0),
+    vatAmount: integer('vat_amount').notNull().default(0),
     /** affiliate link code captured at checkout, if any */
     refCode: text('ref_code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

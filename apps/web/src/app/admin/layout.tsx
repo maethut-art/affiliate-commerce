@@ -7,7 +7,7 @@ const ITEMS = [
   { href: '/admin/affiliates', label: 'Affiliates' },
   { href: '/admin/commissions', label: 'Commissions' },
   { href: '/admin/payouts', label: 'Payouts' },
-  { href: '/admin/rates', label: 'GP rates' },
+  { href: '/admin/rates', label: 'Fees' },
 ];
 
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {

@@ -60,10 +60,11 @@ it('runs the full affiliate commission flow', async () => {
   expect((await call('POST', '/affiliate/me/links', mint, { productId: serum.id })).body.id).toBe(link.id); // idempotent
   expect((await call('POST', '/affiliate/clicks', undefined, { code: link.code })).body.productId).toBe(serum.id);
 
-  // 3. Buyer checks out with the ref code: 2 x 450 THB. Commission at the campaign's 12% = 108 THB; GP at 10% = 90 THB
+  // 3. Buyer checks out with the ref code: 2 x 450 THB. Commission at the campaign's 12% = 108 THB.
+  // Platform fees: GP 10% = 90, transaction fee 3% = 27, order fee 1, VAT 7% of 118 = 8.26 THB
   const orders = (await call('POST', '/orders/checkout', buyer, { items: [{ productId: serum.id, quantity: 2 }], refCode: link.code })).body;
   expect(orders).toHaveLength(1);
-  expect(orders[0]).toMatchObject({ total: 90_000, gpAmount: 9_000 });
+  expect(orders[0]).toMatchObject({ total: 90_000, gpAmount: 9_000, paymentFeeBps: 300, paymentFeeAmount: 2_700, orderFeeAmount: 100, vatBps: 700, vatAmount: 826 });
   const orderId = orders[0].id;
 
   let [commission] = (await call('GET', '/affiliate/me/commissions', mint)).body;
@@ -114,6 +115,14 @@ it('voids the commission when the order is cancelled, and suspended affiliates s
   expect((await call('PUT', '/admin/gp-rates/default', admin, { bps: 9000 })).status).toBe(400);
   expect((await call('PUT', '/admin/gp-rates/categories/food', admin, { bps: 1200 })).body.byCategory.food).toBe(1200);
   expect((await call('PUT', '/admin/gp-rates/default', buyer, { bps: 100 })).status).toBe(403);
+
+  // Admin per-order fee settings; new orders use them
+  expect((await call('GET', '/admin/fee-settings', admin)).body).toEqual({ paymentFeeBps: 300, orderFee: 100, vatBps: 700 });
+  expect((await call('PUT', '/admin/fee-settings', admin, { paymentFeeBps: 200, orderFee: 50_000, vatBps: 700 })).status).toBe(400);
+  expect((await call('PUT', '/admin/fee-settings', admin, { paymentFeeBps: 200, orderFee: 0, vatBps: 0 })).body).toEqual({ paymentFeeBps: 200, orderFee: 0, vatBps: 0 });
+  const [cheap] = (await call('POST', '/orders/checkout', buyer, { items: [{ productId: (await call('GET', '/products')).body.find((p: any) => p.name === 'Dried Mango Gift Box').id, quantity: 4 }] })).body;
+  expect(cheap).toMatchObject({ total: 100_000, gpAmount: 12_000, paymentFeeAmount: 2_000, orderFeeAmount: 0, vatAmount: 0 }); // food GP 12% set above
+  await call('PUT', '/admin/fee-settings', admin, { paymentFeeBps: 300, orderFee: 100, vatBps: 700 });
 });
 
 it('lets sellers run affiliate campaigns that set the commission per product', async () => {

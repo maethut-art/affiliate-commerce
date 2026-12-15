@@ -8,6 +8,7 @@ import { affiliateLinks } from '../../modules/affiliates/entities/affiliate-link
 import { affiliates } from '../../modules/affiliates/entities/affiliate.entity';
 import { affiliateCampaignProducts, affiliateCampaigns } from '../../modules/campaigns/entities/campaign.entity';
 import { categories } from '../../modules/categories/entities/category.entity';
+import { DEFAULT_FEE_SETTINGS, FEE_SETTINGS_ID, feeSettings } from '../../modules/fees/entities/fee-settings.entity';
 import { gpRates } from '../../modules/fees/entities/gp-rate.entity';
 import { products } from '../../modules/products/entities/product.entity';
 import { users } from '../../modules/users/entities/user.entity';
@@ -78,12 +79,14 @@ export class DemoSeed implements OnApplicationBootstrap {
         p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.', 'rattan-basket'),
       ];
       await tx.insert(products).values(list);
-      // GP: the platform's fee on every sale.
+      // GP: the platform's commission fee on every sale, by category.
       await tx.insert(gpRates).values([
         { key: 'default', bps: 500, updatedBy: admin.id, updatedAt: now },
         { key: 'category:electronics', bps: 300, updatedBy: admin.id, updatedAt: now },
         { key: 'category:beauty', bps: 1000, updatedBy: admin.id, updatedAt: now },
       ]);
+      // Per-order fees on top of GP: 3% transaction fee, ฿1 per order, 7% VAT on the platform's fees.
+      await tx.insert(feeSettings).values({ id: FEE_SETTINGS_ID, ...DEFAULT_FEE_SETTINGS, updatedBy: admin.id, updatedAt: now }).onConflictDoNothing();
       // Affiliate campaigns: what each shop pays affiliates per product. Sunscreen, mango and basket have none running.
       const days = (n: number) => new Date(now.getTime() + n * 24 * 60 * 60 * 1000);
       const campaign = (sellerId: string, name: string, startsAt: Date, endsAt: Date, rates: [number, number][]) => ({

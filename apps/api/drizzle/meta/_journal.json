@@ -22,6 +22,13 @@
       "when": 1797326567184,
       "tag": "0002_drop_commission_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797327479467,
+      "tag": "0003_fee_settings",
+      "breakpoints": true
     }
   ]
 }

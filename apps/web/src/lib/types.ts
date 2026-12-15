@@ -13,8 +13,9 @@ export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
 export interface OrderItem { id: string; productId: string; categoryId: string; name: string; unitPrice: number; quantity: number; gpBps: number }
 export interface Order {
   id: string; buyerId: string; sellerId: string; status: OrderStatus; items: OrderItem[];
-  /** the platform's GP on this order, kept from what the seller receives */
-  total: number; gpAmount: number; refCode: string | null; createdAt: string; updatedAt: string;
+  total: number; refCode: string | null; createdAt: string; updatedAt: string;
+  /** Platform fees fixed at checkout, kept from what the seller receives: GP per item, transaction fee on the total, flat order fee, VAT on those three. */
+  gpAmount: number; paymentFeeBps: number; paymentFeeAmount: number; orderFeeAmount: number; vatBps: number; vatAmount: number;
 }
 
 export type AffiliateStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -52,8 +53,10 @@ export interface Payout {
   id: string; affiliateUserId: string; affiliateName: string; amount: number; commissionCount: number;
   reference: string; paidBy: string; createdAt: string;
 }
-/** GP: the platform's fee on every sale, by category. */
+/** GP: the platform's commission fee on every sale, by category. */
 export interface GpRateTable { defaultBps: number; byCategory: Record<string, number> }
+/** Per-order platform fees on top of GP. orderFee is satang. */
+export interface FeeSettings { paymentFeeBps: number; orderFee: number; vatBps: number }
 
 export type CampaignStatus = 'SCHEDULED' | 'RUNNING' | 'ENDED';
 export interface CampaignProduct { productId: string; productName: string; productPrice: number; rateBps: number }

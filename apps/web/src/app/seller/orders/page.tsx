@@ -36,7 +36,7 @@ export default function SellerOrdersPage() {
 
   return (
     <>
-      <PageHeader title="Orders" description="Pack and ship paid orders. The order is done once the buyer confirms it arrived. Each order shows the platform’s GP, any affiliate commission, and what you receive." />
+      <PageHeader title="Orders" description="Pack and ship paid orders. The order is done once the buyer confirms it arrived. Each order shows the platform’s fees, any affiliate commission, and what you receive." />
       <Tabs value={tab} onChange={setTab} items={TABS.map((t) => ({ ...t, count: t.value ? all.filter((o) => o.status === t.value).length : all.length }))} />
       <ErrorText error={act.error} />
       {orders.isPending ? <Loading /> : orders.error ? <ErrorText error={orders.error} /> : shown.length === 0 ? (
@@ -72,16 +72,27 @@ export default function SellerOrdersPage() {
   );
 }
 
-/** What the seller receives: the total less the platform's GP and any affiliate commission. */
-function Payout({ order, commission }: { order: Order; commission?: Commission }) {
+/** All platform fees on an order, VAT included. */
+const platformFees = (o: Order) => o.gpAmount + o.paymentFeeAmount + o.orderFeeAmount + o.vatAmount;
+
+/** What the seller receives, Shopee-style: the total less the platform's fees (with VAT) and any affiliate commission. */
+function Payout({ order: o, commission }: { order: Order; commission?: Commission }) {
   const affiliate = commission && commission.status !== 'REJECTED' ? commission.amount : 0;
-  const rates = [...new Set(order.items.map((i) => i.gpBps / 100))];
+  const rates = [...new Set(o.items.map((i) => i.gpBps / 100))];
+  const lines: [string, number][] = [
+    [`Commission fee (GP${rates.length === 1 ? ` ${rates[0]}%` : ''})`, o.gpAmount],
+    [`Transaction fee (${o.paymentFeeBps / 100}% of total)`, o.paymentFeeAmount],
+    ['Fee per order', o.orderFeeAmount],
+    [`VAT ${o.vatBps / 100}% on platform fees`, o.vatAmount],
+  ];
   return (
     <dl className="mt-4 grid gap-1.5 rounded-2xl bg-cream px-5 py-4 text-sm">
-      <div className="flex justify-between gap-4">
-        <dt className="text-ink-2">GP to the platform{rates.length === 1 ? ` (${rates[0]}%)` : ''}</dt>
-        <dd className="tabular-nums">−{money(order.gpAmount)}</dd>
-      </div>
+      {lines.filter(([, amount]) => amount > 0).map(([label, amount]) => (
+        <div key={label} className="flex justify-between gap-4">
+          <dt className="text-ink-2">{label}</dt>
+          <dd className="tabular-nums">−{money(amount)}</dd>
+        </div>
+      ))}
       {affiliate > 0 && (
         <div className="flex justify-between gap-4">
           <dt className="text-ink-2">Affiliate commission · {commission!.affiliateName}</dt>
@@ -90,7 +101,7 @@ function Payout({ order, commission }: { order: Order; commission?: Commission }
       )}
       <div className="flex justify-between gap-4 border-t border-line pt-1.5 font-semibold">
         <dt>You receive</dt>
-        <dd className="font-display text-base font-bold tabular-nums">{money(order.total - order.gpAmount - affiliate)}</dd>
+        <dd className="font-display text-base font-bold tabular-nums">{money(o.total - platformFees(o) - affiliate)}</dd>
       </div>
     </dl>
   );

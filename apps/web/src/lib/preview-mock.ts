@@ -7,7 +7,7 @@ import { ApiError } from './api';
 import type { DemoAccount } from './preview';
 import type {
   AffiliateLink, AffiliateListItem, AffiliateProfile, AffiliateSummary, Campaign, CampaignOffer, Category, Commission,
-  GpRateTable, Order, OrderStatus, PayableBalance, Payout, Product, User,
+  FeeSettings, GpRateTable, Order, OrderStatus, PayableBalance, Payout, Product, User,
 } from './types';
 import type { CartLine } from '@/stores/cart';
 
@@ -70,6 +70,9 @@ const byId = (id: string) => PRODUCTS.find((p) => p.id === id)!;
 /** GP: the platform's fee on every sale, by category. */
 const GP_RATES: GpRateTable = { defaultBps: 500, byCategory: { beauty: 1000, electronics: 300 } };
 const gpFor = (categoryId: string) => GP_RATES.byCategory[categoryId] ?? GP_RATES.defaultBps;
+/** Per-order fees on top of GP: 3% transaction fee, ฿1 per order, 7% VAT on the platform's fees. */
+const FEE_SETTINGS: FeeSettings = { paymentFeeBps: 300, orderFee: 100, vatBps: 700 };
+const rate = (amount: number, bps: number) => Math.floor((amount * bps) / 10_000);
 
 const campaign = (n: number, name: string, status: Campaign['status'], startsDaysAgo: number, endsDaysAgo: number, rates: [number, number][], sellerId = MOCK_USERS.seller.id): Campaign => ({
   id: uuid(9, n), sellerId, name, status, startsAt: at(startsDaysAgo, 0), endsAt: at(endsDaysAgo, 23),
@@ -94,10 +97,13 @@ const order = (n: number, buyerId: string, status: OrderStatus, lines: [number, 
     const prod = byId(uuid(2, p));
     return { id: uuid(4, n * 10 + i), productId: prod.id, categoryId: prod.categoryId, name: prod.name, unitPrice: prod.price, quantity, gpBps: gpFor(prod.categoryId) };
   });
+  const total = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const gpAmount = items.reduce((s, i) => s + rate(i.unitPrice * i.quantity, i.gpBps), 0);
+  const paymentFeeAmount = rate(total, FEE_SETTINGS.paymentFeeBps);
   return {
-    id: uuid(3, n), buyerId, sellerId: MOCK_USERS.seller.id, status, items, refCode,
-    total: items.reduce((s, i) => s + i.unitPrice * i.quantity, 0),
-    gpAmount: items.reduce((s, i) => s + Math.floor((i.unitPrice * i.quantity * i.gpBps) / 10_000), 0),
+    id: uuid(3, n), buyerId, sellerId: MOCK_USERS.seller.id, status, items, refCode, total,
+    gpAmount, paymentFeeBps: FEE_SETTINGS.paymentFeeBps, paymentFeeAmount, orderFeeAmount: FEE_SETTINGS.orderFee,
+    vatBps: FEE_SETTINGS.vatBps, vatAmount: rate(gpAmount + paymentFeeAmount + FEE_SETTINGS.orderFee, FEE_SETTINGS.vatBps),
     createdAt: at(daysAgo, 9), updatedAt: at(Math.max(0, daysAgo - 1), 16),
   };
 };
@@ -200,6 +206,7 @@ function route(account: DemoAccount | 'guest', method: string, path: string): un
   if (p === '/admin/affiliates') return withStatus(ADMIN_AFFILIATES, q);
   if (p === '/admin/commissions') return withStatus(COMMISSIONS, q);
   if (p === '/admin/gp-rates') return GP_RATES;
+  if (p === '/admin/fee-settings') return FEE_SETTINGS;
   if (p === '/seller/campaigns') return CAMPAIGNS;
   if (p === '/seller/affiliate-commissions') return COMMISSIONS.filter((c) => c.sellerId === MOCK_USERS.seller.id);
   if (p === '/affiliate/offers') return OFFERS;
