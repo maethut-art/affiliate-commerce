@@ -218,3 +218,47 @@ it('finds products by product name or shop name, and lists one shop’s products
   expect(names((await call('GET', `/products?sellerId=${mango.sellerId}`)).body)).toEqual(names(byShop));
   expect((await call('GET', '/products?sellerId=not-a-uuid')).status).toBe(400);
 });
+
+it('shows a shop profile with its products and units sold, and more to admins', async () => {
+  const admin = await login('admin@demo.test');
+  const buyer = await login('buyer@demo.test');
+  const seller2 = await login('seller2@demo.test');
+  const shopId = (await call('GET', '/auth/me', seller2)).body.id;
+  const profile = async () => (await call('GET', `/shops/${shopId}`)).body;
+
+  // Public: anyone can see the shop and what it sells, with units sold per product
+  const before = await profile();
+  expect(before.shop).toEqual({ id: shopId, name: 'Chiang Mai Craft', joinedAt: expect.any(String) });
+  expect(before.shop.email).toBeUndefined();
+  expect(before.products).toHaveLength(4);
+  const mug = before.products.find((p: any) => p.name === 'Celadon Ceramic Mug');
+  const [order] = (await call('POST', '/orders/checkout', buyer, { items: [{ productId: mug.id, quantity: 3 }] })).body;
+  const after = await profile();
+  expect(after.products.find((p: any) => p.id === mug.id).sold).toBe(mug.sold + 3);
+  expect(after.stats.sold).toBe(before.stats.sold + 3);
+
+  // Cancelled orders don't count as sold
+  await call('POST', `/orders/${order.id}/cancel`, buyer);
+  expect((await profile()).stats.sold).toBe(before.stats.sold);
+
+  // The product page names the shop
+  expect((await call('GET', `/products/${mug.id}`)).body.sellerName).toBe('Chiang Mai Craft');
+
+  // Hidden products: not public, but admins see them along with the money
+  await call('PATCH', `/seller/products/${mug.id}`, seller2, { active: false });
+  expect((await profile()).products).toHaveLength(3);
+  const full = (await call('GET', `/admin/shops/${shopId}`, admin)).body;
+  expect(full.shop.email).toBe('seller2@demo.test');
+  expect(full.products).toHaveLength(4);
+  expect(full.stats).toMatchObject({ products: 4, liveProducts: 3 });
+  expect(full.stats.sellerReceives).toBe(full.stats.sales - full.stats.platformFees - full.stats.affiliateCommission);
+  await call('PATCH', `/seller/products/${mug.id}`, seller2, { active: true });
+
+  const shops = (await call('GET', '/admin/shops', admin)).body;
+  expect(shops.map((s: any) => s.name)).toEqual(['Chiang Mai Craft', 'Siam Goods Shop']);
+  expect(shops.find((s: any) => s.id === full.shop.id)).toMatchObject({ sold: full.stats.sold, sales: full.stats.sales, sellerReceives: full.stats.sellerReceives });
+  expect((await call('GET', '/admin/shops', buyer)).status).toBe(403);
+
+  // Only sellers have shops
+  expect((await call('GET', `/shops/${(await call('GET', '/auth/me', buyer)).body.id}`)).status).toBe(404);
+});

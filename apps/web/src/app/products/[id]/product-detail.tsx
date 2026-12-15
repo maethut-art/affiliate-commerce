@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ProductCard, ProductImage } from '@/components/product-card';
-import { Badge, Button, ButtonLink, CheckIcon, ErrorText, Input, Loading, SectionTitle, Stepper } from '@/components/ui';
+import { Avatar, Badge, Button, ButtonLink, CheckIcon, ErrorText, Input, Loading, SectionTitle, Stepper } from '@/components/ui';
 import { useHydrated } from '@/hooks/use-hydrated';
 import { api, errorMessage } from '@/lib/api';
 import { affiliateUrl, money } from '@/lib/format';
@@ -36,6 +36,13 @@ export function ProductDetail() {
           <Badge tone="brand">{names[p.categoryId] ?? p.categoryId}</Badge>
           <h1 className="mt-4 font-display text-4xl font-extrabold tracking-tight md:text-5xl">{p.name}</h1>
           <div className="mt-4 font-display text-3xl font-bold text-brand tabular-nums">{money(p.price)}</div>
+          {p.sellerName && (
+            <Link href={`/shops/${p.sellerId}`} className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-line bg-white py-1.5 pr-4 pl-1.5 text-sm shadow-soft hover:border-brand">
+              <Avatar name={p.sellerName} tone="brand" size="sm" />
+              <span className="text-ink-2">Sold by <span className="font-semibold text-ink">{p.sellerName}</span></span>
+              <span className="font-semibold text-brand">Visit shop →</span>
+            </Link>
+          )}
           <p className="mt-5 text-[17px] leading-relaxed whitespace-pre-line text-ink-2">{p.description}</p>
           <p className="mt-4 text-sm font-semibold">
             {p.stock > 0 ? (

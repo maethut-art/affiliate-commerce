@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ImageDrop } from '@/components/image-drop';
 import { ProductImage } from '@/components/product-card';
-import { Badge, Button, Empty, ErrorText, Field, Input, Loading, PageHeader, Select, Stat, StatusBadge, Table, Td, TextLink, Textarea } from '@/components/ui';
+import { Badge, Button, ButtonLink, Empty, ErrorText, Field, Input, Loading, PageHeader, Select, Stat, StatusBadge, Table, Td, TextLink, Textarea } from '@/components/ui';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useCategories, useCategoryNames } from '@/lib/queries';
@@ -47,7 +47,12 @@ export default function SellerProductsPage() {
         image="/illustrations/seller.jpg"
         title={`Hi, ${user?.name.split(' ')[0] ?? 'there'}!`}
         description="Here’s how your shop is doing."
-        actions={<Button size="lg" onClick={() => setEditing('new')}>+ Add product</Button>}
+        actions={
+          <div className="flex flex-wrap gap-3">
+            {user && <ButtonLink href={`/shops/${user.id}`} variant="secondary" size="lg">View my shop</ButtonLink>}
+            <Button size="lg" onClick={() => setEditing('new')}>+ Add product</Button>
+          </div>
+        }
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Orders to ship" value={toShip ?? '–'} hint={toShip ? 'Customers are waiting!' : 'All caught up'} />

@@ -17,6 +17,6 @@ export class ProductsController {
 
   @Get(':id')
   get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.products.getById(id);
+    return this.products.getForShopper(id);
   }
 }

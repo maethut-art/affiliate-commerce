@@ -37,6 +37,17 @@ export class ProductsRepository {
       .limit(200);
   }
 
+  /** A product with the name of its shop, for the product page. */
+  async findWithSeller(id: string): Promise<ProductListItem | null> {
+    const [row] = await this.db
+      .select({ ...getTableColumns(products), sellerName: users.name })
+      .from(products)
+      .innerJoin(users, eq(users.id, products.sellerId))
+      .where(eq(products.id, id))
+      .limit(1);
+    return row ?? null;
+  }
+
   async findById(id: string): Promise<Product | null> {
     const [row] = await this.db.select().from(products).where(eq(products.id, id)).limit(1);
     return row ?? null;
