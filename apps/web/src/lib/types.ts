@@ -10,10 +10,11 @@ export interface Product {
 }
 
 export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
-export interface OrderItem { id: string; productId: string; categoryId: string; name: string; unitPrice: number; quantity: number }
+export interface OrderItem { id: string; productId: string; categoryId: string; name: string; unitPrice: number; quantity: number; gpBps: number }
 export interface Order {
   id: string; buyerId: string; sellerId: string; status: OrderStatus; items: OrderItem[];
-  total: number; refCode: string | null; createdAt: string; updatedAt: string;
+  /** the platform's GP on this order, kept from what the seller receives */
+  total: number; gpAmount: number; refCode: string | null; createdAt: string; updatedAt: string;
 }
 
 export type AffiliateStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
@@ -33,9 +34,9 @@ export interface AffiliateLink {
 }
 
 export type CommissionStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
-export interface CommissionItem { productId: string; productName: string; categoryId: string; baseAmount: number; rateBps: number; amount: number }
+export interface CommissionItem { productId: string; productName: string; categoryId: string; baseAmount: number; rateBps: number; amount: number; campaignId: string | null }
 export interface Commission {
-  id: string; orderId: string; affiliateUserId: string; affiliateName: string; linkId: string; buyerId: string;
+  id: string; orderId: string; affiliateUserId: string; affiliateName: string; linkId: string; buyerId: string; sellerId: string;
   orderStatus: OrderStatus; orderTotal: number; amount: number; status: CommissionStatus; items: CommissionItem[];
   reviewNote: string | null; reviewedBy: string | null; reviewedAt: string | null; payoutId: string | null;
   createdAt: string; updatedAt: string;
@@ -51,4 +52,15 @@ export interface Payout {
   id: string; affiliateUserId: string; affiliateName: string; amount: number; commissionCount: number;
   reference: string; paidBy: string; createdAt: string;
 }
-export interface RateTable { defaultBps: number; byCategory: Record<string, number> }
+/** GP: the platform's fee on every sale, by category. */
+export interface GpRateTable { defaultBps: number; byCategory: Record<string, number> }
+
+export type CampaignStatus = 'SCHEDULED' | 'RUNNING' | 'ENDED';
+export interface CampaignProduct { productId: string; productName: string; productPrice: number; rateBps: number }
+/** A seller's affiliate campaign: the commission each product pays affiliates while it runs. */
+export interface Campaign {
+  id: string; sellerId: string; name: string; startsAt: string; endsAt: string; status: CampaignStatus;
+  products: CampaignProduct[]; createdAt: string; updatedAt: string;
+}
+/** A product affiliates earn on right now. */
+export interface CampaignOffer { productId: string; rateBps: number; campaignId: string; campaignName: string; sellerName: string; endsAt: string }

@@ -5,7 +5,8 @@ import { Badge, ProgressSteps, StatusBadge } from './ui';
 
 const DONE: Record<Order['status'], number> = { PAID: 1, SHIPPED: 2, COMPLETED: 3, CANCELLED: 0 };
 
-export function OrderCard({ order, actions, note, header }: { order: Order; actions?: ReactNode; note?: ReactNode; header?: ReactNode }) {
+/** `breakdown` goes under the total, e.g. the seller's fees and payout. */
+export function OrderCard({ order, actions, note, header, breakdown }: { order: Order; actions?: ReactNode; note?: ReactNode; header?: ReactNode; breakdown?: ReactNode }) {
   return (
     <div className="rounded-3xl border border-line bg-white p-6 shadow-soft">
       <div className="flex flex-wrap items-center gap-3">
@@ -33,6 +34,7 @@ export function OrderCard({ order, actions, note, header }: { order: Order; acti
         {note && <span className="text-sm text-ink-2">{note}</span>}
         <div className="ml-auto flex flex-wrap gap-2">{actions}</div>
       </div>
+      {breakdown}
     </div>
   );
 }

@@ -107,6 +107,7 @@ export type Tone = keyof typeof TONES;
 const STATUS: Record<string, [Tone, string]> = {
   PENDING: ['sun', 'Pending'], APPROVED: ['olive', 'Approved'], REJECTED: ['red', 'Rejected'], SUSPENDED: ['gray', 'Suspended'],
   PAID: ['teal', 'Paid'], SHIPPED: ['brand', 'On the way'], COMPLETED: ['olive', 'Completed'], CANCELLED: ['red', 'Cancelled'],
+  SCHEDULED: ['sun', 'Scheduled'], RUNNING: ['olive', 'Running'], ENDED: ['gray', 'Ended'],
 };
 export function Badge({ tone = 'gray', children }: { tone?: Tone; children: ReactNode }) {
   return (

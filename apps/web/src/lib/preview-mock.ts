@@ -6,8 +6,8 @@
 import { ApiError } from './api';
 import type { DemoAccount } from './preview';
 import type {
-  AffiliateLink, AffiliateListItem, AffiliateProfile, AffiliateSummary, Category, Commission,
-  Order, OrderStatus, PayableBalance, Payout, Product, RateTable, User,
+  AffiliateLink, AffiliateListItem, AffiliateProfile, AffiliateSummary, Campaign, CampaignOffer, Category, Commission,
+  GpRateTable, Order, OrderStatus, PayableBalance, Payout, Product, User,
 } from './types';
 import type { CartLine } from '@/stores/cart';
 
@@ -66,15 +66,39 @@ const PRODUCTS: Product[] = [
 export const MOCK_PRODUCT_ID = PRODUCTS[1].id;
 const byId = (id: string) => PRODUCTS.find((p) => p.id === id)!;
 
+// ---------- GP and campaigns ----------
+/** GP: the platform's fee on every sale, by category. */
+const GP_RATES: GpRateTable = { defaultBps: 500, byCategory: { beauty: 1000, electronics: 300 } };
+const gpFor = (categoryId: string) => GP_RATES.byCategory[categoryId] ?? GP_RATES.defaultBps;
+
+const campaign = (n: number, name: string, status: Campaign['status'], startsDaysAgo: number, endsDaysAgo: number, rates: [number, number][], sellerId = MOCK_USERS.seller.id): Campaign => ({
+  id: uuid(9, n), sellerId, name, status, startsAt: at(startsDaysAgo, 0), endsAt: at(endsDaysAgo, 23),
+  products: rates.map(([p, rateBps]) => ({ productId: uuid(2, p), productName: byId(uuid(2, p)).name, productPrice: byId(uuid(2, p)).price, rateBps })),
+  createdAt: at(startsDaysAgo + 2), updatedAt: at(startsDaysAgo + 2),
+});
+const CAMPAIGNS: Campaign[] = [
+  campaign(1, 'Year-end Sale', 'RUNNING', 3, -30, [[1, 1200], [2, 1000], [5, 800]]),
+  campaign(2, 'Payday Lotion Deal', 'SCHEDULED', -10, -17, [[7, 1500]]),
+  campaign(3, '11.11 Mega Sale', 'ENDED', 40, 30, [[4, 1000], [5, 500]]),
+];
+const HANDMADE = campaign(4, 'Handmade Week', 'RUNNING', 2, -20, [[3, 1500], [6, 1000]], SELLER_2);
+const OFFERS: CampaignOffer[] = [CAMPAIGNS[0], HANDMADE]
+  .flatMap((c) => c.products.map((p) => ({ productId: p.productId, rateBps: p.rateBps, campaignId: c.id, campaignName: c.name, sellerName: c.sellerId === SELLER_2 ? 'Chiang Mai Craft' : MOCK_USERS.seller.name, endsAt: c.endsAt })))
+  .sort((a, b) => b.rateBps - a.rateBps);
+/** Commission rate per product id, as one campaign set it. */
+const ratesOf = (c: Campaign) => new Map(c.products.map((p) => [p.productId, { rateBps: p.rateBps, campaignId: c.id }]));
+
 // ---------- orders ----------
 const order = (n: number, buyerId: string, status: OrderStatus, lines: [number, number][], daysAgo: number, refCode: string | null = null): Order => {
   const items = lines.map(([p, quantity], i) => {
     const prod = byId(uuid(2, p));
-    return { id: uuid(4, n * 10 + i), productId: prod.id, categoryId: prod.categoryId, name: prod.name, unitPrice: prod.price, quantity };
+    return { id: uuid(4, n * 10 + i), productId: prod.id, categoryId: prod.categoryId, name: prod.name, unitPrice: prod.price, quantity, gpBps: gpFor(prod.categoryId) };
   });
   return {
     id: uuid(3, n), buyerId, sellerId: MOCK_USERS.seller.id, status, items, refCode,
-    total: items.reduce((s, i) => s + i.unitPrice * i.quantity, 0), createdAt: at(daysAgo, 9), updatedAt: at(Math.max(0, daysAgo - 1), 16),
+    total: items.reduce((s, i) => s + i.unitPrice * i.quantity, 0),
+    gpAmount: items.reduce((s, i) => s + Math.floor((i.unitPrice * i.quantity * i.gpBps) / 10_000), 0),
+    createdAt: at(daysAgo, 9), updatedAt: at(Math.max(0, daysAgo - 1), 16),
   };
 };
 
@@ -119,10 +143,16 @@ const LINKS: AffiliateLink[] = [
   { id: uuid(6, 3), code: 'NOKM4NG0', affiliateUserId: NOK.userId, productId: PRODUCTS[3].id, createdAt: at(3), productName: PRODUCTS[3].name, productPrice: PRODUCTS[3].price, clicks: 32, orders: 2, earned: 2_500 },
 ];
 
-const commission = (n: number, o: Order, status: Commission['status'], rateBps: number, extra: Partial<Commission> = {}): Commission => {
-  const items = o.items.map((i) => ({ productId: i.productId, productName: i.name, categoryId: i.categoryId, baseAmount: i.unitPrice * i.quantity, rateBps, amount: Math.floor((i.unitPrice * i.quantity * rateBps) / 10_000) }));
+/** Only items in the campaign earn commission, at its rate for each product. */
+const commission = (n: number, o: Order, status: Commission['status'], from: Campaign, extra: Partial<Commission> = {}): Commission => {
+  const rates = ratesOf(from);
+  const items = o.items.flatMap((i) => {
+    const rate = rates.get(i.productId);
+    const baseAmount = i.unitPrice * i.quantity;
+    return rate ? [{ productId: i.productId, productName: i.name, categoryId: i.categoryId, baseAmount, rateBps: rate.rateBps, amount: Math.floor((baseAmount * rate.rateBps) / 10_000), campaignId: rate.campaignId }] : [];
+  });
   return {
-    id: uuid(7, n), orderId: o.id, affiliateUserId: NOK.userId, affiliateName: NOK.displayName, linkId: LINKS[0].id, buyerId: o.buyerId,
+    id: uuid(7, n), orderId: o.id, affiliateUserId: NOK.userId, affiliateName: NOK.displayName, linkId: LINKS[0].id, buyerId: o.buyerId, sellerId: o.sellerId,
     orderStatus: o.status, orderTotal: o.total, amount: items.reduce((s, i) => s + i.amount, 0), status, items,
     reviewNote: null, reviewedBy: null, reviewedAt: null, payoutId: null, createdAt: o.createdAt, updatedAt: o.updatedAt, ...extra,
   };
@@ -132,18 +162,17 @@ const PAYOUTS: Payout[] = [
   { id: uuid(8, 2), affiliateUserId: NOK.userId, affiliateName: NOK.displayName, amount: 15_000, commissionCount: 2, reference: 'KB-20261208-0117', paidBy: MOCK_USERS.admin.id, createdAt: at(7, 15) },
 ];
 const COMMISSIONS: Commission[] = [
-  commission(1, BUYER_ORDERS[0], 'PENDING', 1000),
-  commission(2, { ...BUYER_ORDERS[2], status: 'COMPLETED' }, 'PENDING', 500),
-  commission(3, order(7, OTHER_BUYER, 'COMPLETED', [[1, 2]], 5, 'NOKDEMO1'), 'APPROVED', 1000, { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(3) }),
-  commission(4, order(8, OTHER_BUYER, 'COMPLETED', [[5, 1]], 11, 'NOK7KQ2P'), 'PAID', 300, { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(9), payoutId: PAYOUTS[1].id }),
-  commission(5, BUYER_ORDERS[3], 'REJECTED', 1000, { reviewNote: 'Order cancelled', reviewedAt: at(8) }),
+  commission(1, BUYER_ORDERS[0], 'PENDING', CAMPAIGNS[0]),
+  commission(2, BUYER_ORDERS[2], 'PENDING', CAMPAIGNS[0]),
+  commission(3, order(7, OTHER_BUYER, 'COMPLETED', [[1, 2]], 5, 'NOKDEMO1'), 'APPROVED', CAMPAIGNS[0], { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(3) }),
+  commission(4, order(8, OTHER_BUYER, 'COMPLETED', [[5, 1]], 33, 'NOK7KQ2P'), 'PAID', CAMPAIGNS[2], { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(9), payoutId: PAYOUTS[1].id }),
+  commission(5, BUYER_ORDERS[3], 'REJECTED', CAMPAIGNS[2], { reviewNote: 'Order cancelled', reviewedAt: at(8) }),
 ];
 const SUMMARY: AffiliateSummary = { clicks: 342, orders: 18, pendingAmount: 13_500, approvedAmount: 9_000, paidAmount: 42_000, rejectedAmount: 7_500 };
 const BALANCES: PayableBalance[] = [
   { affiliateUserId: NOK.userId, displayName: NOK.displayName, bankName: NOK.bankName, bankAccountNo: NOK.bankAccountNo, bankAccountName: NOK.bankAccountName, amount: 9_000, commissionCount: 1 },
   { affiliateUserId: uuid(5, 3), displayName: 'Mint Picks', bankName: 'SCB', bankAccountNo: '1112223334', bankAccountName: 'Mint', amount: 15_600, commissionCount: 3 },
 ];
-const RATES: RateTable = { defaultBps: 500, byCategory: { beauty: 1000, electronics: 300 } };
 
 // ---------- router ----------
 const withStatus = <T extends { status: string }>(rows: T[], q: URLSearchParams) => (q.get('status') ? rows.filter((r) => r.status === q.get('status')) : rows);
@@ -170,7 +199,10 @@ function route(account: DemoAccount | 'guest', method: string, path: string): un
   if (p === '/affiliate/me/payouts') return PAYOUTS;
   if (p === '/admin/affiliates') return withStatus(ADMIN_AFFILIATES, q);
   if (p === '/admin/commissions') return withStatus(COMMISSIONS, q);
-  if (p === '/admin/commission-rates') return RATES;
+  if (p === '/admin/gp-rates') return GP_RATES;
+  if (p === '/seller/campaigns') return CAMPAIGNS;
+  if (p === '/seller/affiliate-commissions') return COMMISSIONS.filter((c) => c.sellerId === MOCK_USERS.seller.id);
+  if (p === '/affiliate/offers') return OFFERS;
   if (p === '/admin/payouts/balances') return BALANCES;
   if (p === '/admin/payouts') return PAYOUTS;
   throw new ApiError(404, `No preview data for ${p}`);
