@@ -1,53 +1,84 @@
 'use client';
 
 import Link from 'next/link';
+import { useSyncExternalStore } from 'react';
 import { LivePreview, previewSrc } from '@/components/live-preview';
 import { Badge, ButtonLink, Card, PageHeader, StatusBadge, cx } from '@/components/ui';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
-import { type Actor, ACTORS, BRANCHES, PROCESS, type ProcessStep } from './steps';
+import { type Actor, ACTORS, type Flow, FLOWS, type ProcessStep, type StateValue } from './flows';
+
+/** The open flow lives in the URL hash (e.g. /process#affiliate), so each flow can be linked to. */
+const subscribeHash = (onChange: () => void) => {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+};
+const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => '');
 
 const ActorBadge = ({ actor }: { actor: Actor }) => <Badge tone={ACTORS[actor].tone}>{ACTORS[actor].label}</Badge>;
 
 export function ProcessBoard() {
+  const hash = useHash();
+  const flow = FLOWS.find((f) => f.id === hash) ?? FLOWS[0];
+  const flowId = flow.id;
   return (
     <>
       <PageHeader
-        title="How an order flows"
-        description="One order from start to finish, across every role: who does what, and what the platform does next. Previews show each person’s real screen with example data."
+        title="How the platform works"
+        description="Each process from start to finish, across every role: who does what, and what the platform does next. Previews show each person’s real screen with example data."
         actions={<ButtonLink href="/journey" variant="secondary">Journeys by role →</ButtonLink>}
       />
 
-      <Overview />
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Processes">
+        {FLOWS.map((f) => (
+          <a
+            key={f.id}
+            href={`#${f.id}`}
+            role="tab"
+            aria-selected={f.id === flowId}
+            className={cx('rounded-full px-4 py-2 text-sm font-semibold transition-colors', f.id === flowId ? 'bg-ink text-white' : 'bg-white text-ink-2 ring-[1.5px] ring-line ring-inset hover:bg-peach')}
+          >
+            {f.label}
+            <span className={cx('ml-1.5 tabular-nums', f.id === flowId ? 'text-peach/80' : 'text-ink-3')}>· {f.steps.length}</span>
+          </a>
+        ))}
+      </div>
 
-      <ol className="relative mt-10 space-y-8 before:absolute before:top-6 before:bottom-6 before:left-[19px] before:w-[3px] before:rounded-full before:bg-line">
-        {PROCESS.map((step, i) => <Step key={step.title} n={i + 1} step={step} />)}
-      </ol>
+      <div key={flow.id}>
+        <h2 className="font-display text-3xl font-bold tracking-tight">{flow.title}</h2>
+        <p className="mt-1 mb-6 max-w-3xl text-ink-2">{flow.summary}</p>
 
-      <section className="mt-14">
-        <h2 className="font-display text-2xl font-bold tracking-tight md:text-[28px]">When things go differently</h2>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {BRANCHES.map((b) => (
-            <Card key={b.when} className="py-5">
-              <div className="flex items-center gap-2">
-                <ActorBadge actor={b.actor} />
-                <span className="font-semibold">{b.when}</span>
-              </div>
-              <p className="mt-2 text-ink-2">{b.then}</p>
-            </Card>
-          ))}
-        </div>
-      </section>
+        <Overview flow={flow} />
+
+        <ol className="relative mt-10 space-y-8 before:absolute before:top-6 before:bottom-6 before:left-[19px] before:w-[3px] before:rounded-full before:bg-line">
+          {flow.steps.map((step, i) => <Step key={step.title} n={i + 1} step={step} trackers={flow.trackers} />)}
+        </ol>
+
+        <section className="mt-14">
+          <h2 className="font-display text-2xl font-bold tracking-tight md:text-[28px]">When things go differently</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            {flow.branches.map((b) => (
+              <Card key={b.when} className="py-5">
+                <div className="flex items-center gap-2">
+                  <ActorBadge actor={b.actor} />
+                  <span className="font-semibold">{b.when}</span>
+                </div>
+                <p className="mt-2 text-ink-2">{b.then}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      </div>
     </>
   );
 }
 
 /** All steps at a glance, coloured by who does them. Each one jumps to its step. */
-function Overview() {
+function Overview({ flow }: { flow: Flow }) {
   return (
     <Card className="py-5">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <span className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Who</span>
-        {(Object.keys(ACTORS) as Actor[]).map((a) => (
+        {(Object.keys(ACTORS) as Actor[]).filter((a) => flow.steps.some((st) => st.actor === a)).map((a) => (
           <span key={a} className="flex items-center gap-1.5 font-semibold">
             <span className={cx('size-2.5 rounded-full', ACTORS[a].dot)} />
             {ACTORS[a].label}
@@ -55,13 +86,17 @@ function Overview() {
         ))}
       </div>
       <ol className="mt-4 flex flex-wrap items-center gap-2">
-        {PROCESS.map((s, i) => (
+        {flow.steps.map((s, i) => (
           <li key={s.title} className="flex items-center gap-2">
             {i > 0 && <span className="text-ink-3" aria-hidden>→</span>}
-            <a href={`#step-${i + 1}`} className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-sm font-medium ring-[1.5px] ring-line ring-inset hover:bg-peach">
+            <button
+              type="button"
+              onClick={() => document.getElementById(`step-${i + 1}`)?.scrollIntoView({ behavior: 'smooth' })}
+              className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3.5 pl-1.5 text-sm font-medium ring-[1.5px] ring-line ring-inset hover:bg-peach"
+            >
               <span className={cx('flex size-6 items-center justify-center rounded-full text-xs font-bold', ACTORS[s.actor].dot, s.actor === 'affiliate' ? 'text-ink' : 'text-white')}>{i + 1}</span>
               {s.title}
-            </a>
+            </button>
           </li>
         ))}
       </ol>
@@ -69,7 +104,7 @@ function Overview() {
   );
 }
 
-function Step({ n, step }: { n: number; step: ProcessStep }) {
+function Step({ n, step, trackers }: { n: number; step: ProcessStep; trackers: string[] }) {
   const actor = ACTORS[step.actor];
   const src = step.path.replace('{productId}', MOCK_PRODUCT_ID);
   return (
@@ -84,20 +119,28 @@ function Step({ n, step }: { n: number; step: ProcessStep }) {
           <span className="text-ink-2">{step.result}</span>
         </div>
         <dl className="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
-          <dt className="text-ink-3">Order</dt>
-          <dd>{step.order ? <StatusBadge status={step.order} /> : <span className="text-ink-3">not placed yet</span>}</dd>
-          <dt className="text-ink-3">Commission</dt>
-          <dd>{step.commission ? <StatusBadge status={step.commission} /> : <span className="text-ink-3">none yet</span>}</dd>
+          {trackers.map((t) => (
+            <div key={t} className="contents">
+              <dt className="text-ink-3">{t}</dt>
+              <dd><State value={step.state?.[t]} /></dd>
+            </div>
+          ))}
         </dl>
       </Card>
       <div>
         <LivePreview src={previewSrc(src, step.as)} title={step.title} />
         {!step.path.includes('{productId}') && (
           <div className="mt-2 text-right">
-            <Link href={step.path} className="text-sm font-semibold text-brand hover:underline">Open page →</Link>
+            <Link href={step.path.split('?')[0]} className="text-sm font-semibold text-brand hover:underline">Open page →</Link>
           </div>
         )}
       </div>
     </li>
   );
+}
+
+function State({ value }: { value?: StateValue }) {
+  if (value === undefined) return <span className="text-ink-3">not yet</span>;
+  if (typeof value === 'string') return <span className="font-display text-base font-bold tabular-nums">{value}</span>;
+  return <StatusBadge status={value.status} label={value.label} />;
 }

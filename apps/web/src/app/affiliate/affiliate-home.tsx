@@ -1,12 +1,13 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { CommissionTable } from '@/components/commission-table';
 import { ProductCard, ProductImage } from '@/components/product-card';
 import { Badge, Button, ButtonLink, Card, CheckIcon, Empty, ErrorText, Field, Input, Loading, PageHeader, SectionTitle, Select, Stat, StatusBadge, Table, Tabs, Td, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { affiliateUrl, date, money } from '@/lib/format';
+import { previewOpen } from '@/lib/preview';
 import { useCategoryNames, useMyAffiliate } from '@/lib/queries';
 import { type AffiliateLink, type AffiliateProfile, type AffiliateSummary, CHANNEL_TYPES, type Commission, type CommissionStatus, type Payout, type Product } from '@/lib/types';
 
@@ -51,6 +52,11 @@ const STEPS = [
 ];
 
 function Join() {
+  // A /process preview can ask to show the application form. Scroll only this window, never a parent page.
+  useEffect(() => {
+    const form = previewOpen === 'apply' ? document.getElementById('apply') : null;
+    if (form) window.scrollTo(0, form.getBoundingClientRect().top + window.scrollY - 90);
+  }, []);
   return (
     <>
       <section className="grid items-center gap-8 overflow-hidden rounded-[32px] bg-gradient-to-br from-sun-soft via-peach to-brand-soft p-6 md:grid-cols-[1.1fr_1fr] md:p-10">

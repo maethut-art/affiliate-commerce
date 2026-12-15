@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useCategories, useCategoryNames } from '@/lib/queries';
 import type { Order, Product } from '@/lib/types';
+import { previewOpen } from '@/lib/preview';
 import { useAuth } from '@/stores/auth';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,7 +18,8 @@ export default function SellerProductsPage() {
   const qc = useQueryClient();
   const names = useCategoryNames();
   const user = useAuth((s) => s.user);
-  const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  // A /process preview can ask for the empty product form to be open.
+  const [editing, setEditing] = useState<Product | 'new' | null>(previewOpen === 'new-product' ? 'new' : null);
   const products = useQuery({ queryKey: ['seller', 'products'], queryFn: () => api<Product[]>('/seller/products') });
   const orders = useQuery({ queryKey: ['orders', 'seller'], queryFn: () => api<Order[]>('/seller/orders') });
   const toggle = useMutation({

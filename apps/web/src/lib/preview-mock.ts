@@ -35,6 +35,7 @@ export const MOCK_USERS: Record<DemoAccount, User> = {
   seller: { id: uuid(1, 2), email: 'seller@demo.test', name: 'Siam Goods Shop', role: 'SELLER' },
   affiliate: { id: uuid(1, 3), email: 'affiliate@demo.test', name: 'Nok Reviews', role: 'BUYER' },
   admin: { id: uuid(1, 4), email: 'admin@demo.test', name: 'Platform Admin', role: 'ADMIN' },
+  applicant: { id: uuid(1, 7), email: 'pending@demo.test', name: 'New Creator', role: 'BUYER' },
 };
 const SELLER_2 = uuid(1, 5);
 const OTHER_BUYER = uuid(1, 6);
@@ -102,8 +103,10 @@ const profile = (n: number, displayName: string, status: AffiliateProfile['statu
 });
 const NOK: AffiliateProfile = profile(1, 'Nok Reviews', 'APPROVED', { userId: MOCK_USERS.affiliate.id, reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(15) });
 
+const APPLICANT: AffiliateProfile = profile(2, 'New Creator', 'PENDING', { userId: MOCK_USERS.applicant.id, channelType: 'YOUTUBE', channelUrl: 'https://www.youtube.com/@newcreator', appliedAt: at(0, 8) });
+
 const ADMIN_AFFILIATES: AffiliateListItem[] = [
-  { ...profile(2, 'New Creator', 'PENDING', { channelType: 'YOUTUBE', channelUrl: 'https://www.youtube.com/@newcreator', appliedAt: at(0, 8) }), email: 'pending@demo.test', userName: 'New Creator' },
+  { ...APPLICANT, email: 'pending@demo.test', userName: 'New Creator' },
   { ...profile(3, 'Mint Picks', 'PENDING', { channelType: 'INSTAGRAM', channelUrl: 'https://instagram.com/mintpicks', appliedAt: at(1) }), email: 'mint@example.com', userName: 'Mint' },
   { ...NOK, email: MOCK_USERS.affiliate.email, userName: MOCK_USERS.affiliate.name },
   { ...profile(4, 'Ploy Daily', 'SUSPENDED', { reviewNote: 'Posted misleading prices', reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(4) }), email: 'ploy@example.com', userName: 'Ploy' },
@@ -160,7 +163,7 @@ function route(account: DemoAccount | 'guest', method: string, path: string): un
   if (p === '/orders/mine') return account === 'buyer' ? BUYER_ORDERS : [];
   if (p === '/seller/products') return PRODUCTS.filter((x) => x.sellerId === MOCK_USERS.seller.id);
   if (p === '/seller/orders') return SELLER_ORDERS;
-  if (p === '/affiliate/me') return { profile: account === 'affiliate' ? NOK : null };
+  if (p === '/affiliate/me') return { profile: account === 'affiliate' ? NOK : account === 'applicant' ? APPLICANT : null };
   if (p === '/affiliate/me/summary') return SUMMARY;
   if (p === '/affiliate/me/links') return LINKS;
   if (p === '/affiliate/me/commissions') return withStatus(COMMISSIONS, q);

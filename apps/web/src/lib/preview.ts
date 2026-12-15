@@ -13,6 +13,8 @@ export const DEMO_ACCOUNTS = {
   seller: { email: 'seller@demo.test', label: 'Seller' },
   affiliate: { email: 'affiliate@demo.test', label: 'Affiliate' },
   admin: { email: 'admin@demo.test', label: 'Admin' },
+  /** A buyer whose affiliate application is waiting for review. */
+  applicant: { email: 'pending@demo.test', label: 'Applicant' },
 } as const;
 export type DemoAccount = keyof typeof DEMO_ACCOUNTS;
 
@@ -22,6 +24,9 @@ export const previewAs: DemoAccount | 'guest' | null = (() => {
   const v = new URLSearchParams(window.location.search).get(PREVIEW_PARAM);
   return v === 'guest' || (v !== null && v in DEMO_ACCOUNTS) ? (v as DemoAccount | 'guest') : null;
 })();
+
+/** Inside a preview, which part of the page to show open, e.g. 'apply' or 'new-product'. */
+export const previewOpen: string | null = previewAs ? new URLSearchParams(window.location.search).get('preview_open') : null;
 
 const memory = new Map<string, string>();
 const memoryStorage: StateStorage = {
