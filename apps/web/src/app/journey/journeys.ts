@@ -4,13 +4,7 @@
  * marked as changed. Add a step here when you add a page.
  */
 
-export const DEMO_ACCOUNTS = {
-  buyer: { email: 'buyer@demo.test', label: 'Buyer' },
-  seller: { email: 'seller@demo.test', label: 'Seller' },
-  affiliate: { email: 'affiliate@demo.test', label: 'Affiliate' },
-  admin: { email: 'admin@demo.test', label: 'Admin' },
-} as const;
-export type DemoAccount = keyof typeof DEMO_ACCOUNTS;
+import type { DemoAccount } from '@/lib/preview';
 
 export interface JourneyStep {
   title: string;

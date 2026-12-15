@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { appStorage } from '@/lib/preview';
 import type { User } from '@/lib/types';
 
 interface AuthState {
@@ -17,6 +18,6 @@ export const useAuth = create<AuthState>()(
       setAuth: (token, user) => set({ token, user }),
       logout: () => set({ token: null, user: null }),
     }),
-    { name: 'ac-auth' },
+    { name: 'ac-auth', storage: appStorage() },
   ),
 );

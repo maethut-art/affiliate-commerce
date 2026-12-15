@@ -1,19 +1,17 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { Avatar, Badge, Button, Card, ErrorText, Loading, PageHeader, cx } from '@/components/ui';
-import { useHydrated } from '@/hooks/use-hydrated';
+import { Badge, Button, Card, PageHeader, cx } from '@/components/ui';
 import { api } from '@/lib/api';
-import type { AuthResult, Product, User } from '@/lib/types';
-import { useAuth } from '@/stores/auth';
-import { type CodeChanges, DEMO_ACCOUNTS, type DemoAccount, type Journey, type JourneyStep, JOURNEYS, SHARED_FILES, touches } from './journeys';
+import { DEMO_ACCOUNTS, PREVIEW_PARAM } from '@/lib/preview';
+import type { Product } from '@/lib/types';
+import { type CodeChanges, type Journey, type JourneyStep, JOURNEYS, SHARED_FILES, touches } from './journeys';
 
 const PREVIEW_WIDTH = 1280;
 const PREVIEW_HEIGHT = 800;
 const POLL_MS = 2000;
-const DEMO_PASSWORD = 'password123';
 
 /** "just now" / "40s ago" / "3 min ago" / "2 h ago", from the server's clock so it matches file times. */
 function ago(at: number | null, now: number) {
@@ -28,13 +26,8 @@ function ago(at: number | null, now: number) {
 
 const shortPath = (p: string) => p.replace(/^apps\/(web|api)\/src\//, '$1/');
 
-/** Whether the signed-in user can see a step's page as intended. */
-function canPreview(step: JourneyStep, user: User | null) {
-  if (!step.as) return true;
-  if (!user) return false;
-  if (step.as === 'affiliate') return user.email === DEMO_ACCOUNTS.affiliate.email;
-  return user.role === { buyer: 'BUYER', seller: 'SELLER', admin: 'ADMIN' }[step.as];
-}
+/** The page as the step's account sees it, signed in inside the preview only (see lib/preview.ts). */
+const previewSrc = (path: string, step: JourneyStep) => `${path}${path.includes('?') ? '&' : '?'}${PREVIEW_PARAM}=${step.as ?? 'guest'}`;
 
 /** Every journey step a changed file belongs to. */
 function stepsTouchedBy(path: string) {
@@ -42,11 +35,6 @@ function stepsTouchedBy(path: string) {
 }
 
 export function JourneyBoard() {
-  const hydrated = useHydrated();
-  const qc = useQueryClient();
-  const user = useAuth((s) => s.user);
-  const setAuth = useAuth((s) => s.setAuth);
-  const logout = useAuth((s) => s.logout);
   const [journeyId, setJourneyId] = useState<Journey['id']>('shopper');
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -61,19 +49,6 @@ export function JourneyBoard() {
     retry: false,
   });
 
-  const switchTo = useMutation({
-    mutationFn: (account: DemoAccount) => api<AuthResult>('/auth/login', { body: { email: DEMO_ACCOUNTS[account].email, password: DEMO_PASSWORD } }),
-    onSuccess: (r) => {
-      qc.clear();
-      setAuth(r.accessToken, r.user);
-    },
-  });
-  const asGuest = () => {
-    logout();
-    qc.clear();
-  };
-
-  if (!hydrated) return <Loading />;
 
   const journey = JOURNEYS.find((j) => j.id === journeyId)!;
   const productId = products.data?.[0]?.id;
@@ -84,11 +59,10 @@ export function JourneyBoard() {
     <>
       <PageHeader
         title="Platform journeys"
-        description="The real pages, live. Save a file and the previews update — steps whose code you’re editing light up."
+        description="The real pages, live, each shown as the account that uses it. Save a file and the previews update — steps whose code you’re editing light up."
         actions={<Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>Reload previews</Button>}
       />
 
-      <ViewingAs user={user} pending={switchTo.isPending} error={switchTo.error} onSwitch={(a) => switchTo.mutate(a)} onGuest={asGuest} />
       <LiveChanges changes={data} loading={changes.isPending} />
 
       <div className="mt-10 mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Journeys">
@@ -126,42 +100,13 @@ export function JourneyBoard() {
             n={i + 1}
             step={step}
             src={step.path.includes('{productId}') ? (productId ? step.path.replace('{productId}', productId) : null) : step.path}
-            locked={!canPreview(step, user)}
             changed={changedIn(step)}
             now={data?.now ?? 0}
-            frameKey={`${user?.id ?? 'guest'}-${reloadKey}`}
-            switching={switchTo.isPending}
-            onSwitch={() => step.as && switchTo.mutate(step.as)}
+            frameKey={String(reloadKey)}
           />
         ))}
       </ol>
     </>
-  );
-}
-
-function ViewingAs({ user, pending, error, onSwitch, onGuest }: {
-  user: User | null; pending: boolean; error: unknown; onSwitch: (a: DemoAccount) => void; onGuest: () => void;
-}) {
-  return (
-    <Card className="flex flex-wrap items-center gap-4 py-4">
-      <div className="flex items-center gap-3">
-        {user ? <Avatar name={user.name} tone="brand" /> : <span className="flex size-10 items-center justify-center rounded-full bg-peach text-sm font-bold text-ink-3">?</span>}
-        <div>
-          <div className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Previews show the app as</div>
-          <div className="font-semibold">{user ? `${user.name} · ${user.role.toLowerCase()}` : 'Guest (not logged in)'}</div>
-        </div>
-      </div>
-      <div className="ml-auto flex flex-wrap gap-2">
-        {(Object.keys(DEMO_ACCOUNTS) as DemoAccount[]).map((a) => (
-          <Button key={a} variant={user?.email === DEMO_ACCOUNTS[a].email ? 'primary' : 'secondary'} disabled={pending} onClick={() => onSwitch(a)}>
-            {DEMO_ACCOUNTS[a].label}
-          </Button>
-        ))}
-        <Button variant={user ? 'ghost' : 'primary'} disabled={pending} onClick={onGuest}>Guest</Button>
-      </div>
-      <p className="w-full text-xs text-ink-3">Switching logs this browser in as that demo account (password “{DEMO_PASSWORD}”), so it also changes who you are in other tabs.</p>
-      {!!error && <div className="w-full"><ErrorText error={error} /></div>}
-    </Card>
   );
 }
 
@@ -235,9 +180,8 @@ function LiveChanges({ changes, loading }: { changes: CodeChanges | null; loadin
   );
 }
 
-function StepCard({ n, step, src, locked, changed, now, frameKey, switching, onSwitch }: {
-  n: number; step: JourneyStep; src: string | null; locked: boolean; changed: CodeChanges['files'];
-  now: number; frameKey: string; switching: boolean; onSwitch: () => void;
+function StepCard({ n, step, src, changed, now, frameKey }: {
+  n: number; step: JourneyStep; src: string | null; changed: CodeChanges['files']; now: number; frameKey: string;
 }) {
   const latest = changed.reduce<number | null>((m, f) => (f.modifiedAt !== null && (m === null || f.modifiedAt > m) ? f.modifiedAt : m), null);
   const hot = latest !== null && now - latest < 60_000;
@@ -249,7 +193,7 @@ function StepCard({ n, step, src, locked, changed, now, frameKey, switching, onS
         <p className="mt-1 text-ink-2">{step.body}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded-lg bg-cream px-2 py-1 font-mono text-xs">{step.path.replace('{productId}', ':id')}</span>
-          {step.as && <Badge tone="teal">as {DEMO_ACCOUNTS[step.as].label.toLowerCase()}</Badge>}
+<Badge tone="teal">{step.as ? `as ${DEMO_ACCOUNTS[step.as].label.toLowerCase()} · ${DEMO_ACCOUNTS[step.as].email}` : 'as a guest'}</Badge>
         </div>
         {changed.length > 0 && (
           <div className="mt-4 rounded-2xl bg-sun-soft p-3 text-sm text-sun-ink">
@@ -267,13 +211,8 @@ function StepCard({ n, step, src, locked, changed, now, frameKey, switching, onS
       <div>
         {!src ? (
           <PreviewMessage>No products yet, so there’s nothing to show for this step.</PreviewMessage>
-        ) : locked ? (
-          <PreviewMessage>
-            <p>This page is seen by the <span className="font-semibold text-ink">{DEMO_ACCOUNTS[step.as!].label.toLowerCase()}</span>.</p>
-            <Button className="mt-3" disabled={switching} onClick={onSwitch}>View as {DEMO_ACCOUNTS[step.as!].label.toLowerCase()}</Button>
-          </PreviewMessage>
         ) : (
-          <LivePreview key={frameKey} src={src} title={step.title} />
+          <LivePreview key={frameKey} src={previewSrc(src, step)} title={step.title} />
         )}
         {src && (
           <div className="mt-2 text-right">
@@ -293,10 +232,36 @@ function PreviewMessage({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Previews load a couple at a time: in development every page pulls many script chunks, and
+ * loading all of them at once can stall the browser's connections to the dev server.
+ */
+const MAX_LOADING = 2;
+let loadingCount = 0;
+const waiting: (() => void)[] = [];
+function takeTurn(start: () => void) {
+  if (loadingCount < MAX_LOADING) {
+    loadingCount++;
+    start();
+  } else waiting.push(start);
+  return () => {
+    const i = waiting.indexOf(start);
+    if (i >= 0) waiting.splice(i, 1);
+  };
+}
+function endTurn() {
+  const next = waiting.shift();
+  if (next) next();
+  else loadingCount--;
+}
+
 /** The real page at desktop size, scaled down to fit. Read-only: use “Open page” to interact. */
 function LivePreview({ src, title }: { src: string; title: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const finishTurn = useRef<() => void>(() => {});
   const [scale, setScale] = useState(0);
+  const [started, setStarted] = useState(false);
+
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -304,16 +269,41 @@ function LivePreview({ src, title }: { src: string; title: string }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    let holding = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    finishTurn.current = () => {
+      if (!holding) return;
+      holding = false;
+      clearTimeout(timer);
+      endTurn();
+    };
+    const cancel = takeTurn(() => {
+      holding = true;
+      setStarted(true);
+      timer = setTimeout(() => finishTurn.current(), 15_000); // never hold the queue forever
+    });
+    return () => {
+      cancel();
+      finishTurn.current();
+    };
+  }, []);
+
   return (
     <div ref={box} className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-line bg-cream shadow-soft">
-      <iframe
-        src={src}
-        title={`Live preview: ${title}`}
-        loading="lazy"
-        tabIndex={-1}
-        className="pointer-events-none absolute top-0 left-0 origin-top-left border-0 bg-white"
-        style={{ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: `scale(${scale})`, visibility: scale ? 'visible' : 'hidden' }}
-      />
+      {started ? (
+        <iframe
+          src={src}
+          title={`Live preview: ${title}`}
+          tabIndex={-1}
+          onLoad={() => finishTurn.current()}
+          className="pointer-events-none absolute top-0 left-0 origin-top-left border-0 bg-white"
+          style={{ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, transform: `scale(${scale})`, visibility: scale ? 'visible' : 'hidden' }}
+        />
+      ) : (
+        <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-3">Waiting to load…</p>
+      )}
     </div>
   );
 }

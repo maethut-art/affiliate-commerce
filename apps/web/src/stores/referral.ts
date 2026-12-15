@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { appStorage } from '@/lib/preview';
 
 /** Attribution window: a ref code stays attached to checkouts for 30 days after the click (last click wins). */
 export const REFERRAL_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -25,6 +26,6 @@ export const useReferral = create<ReferralState>()(
       },
       clear: () => set({ code: null, expiresAt: null }),
     }),
-    { name: 'ac-referral' },
+    { name: 'ac-referral', storage: appStorage() },
   ),
 );

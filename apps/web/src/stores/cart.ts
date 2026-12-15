@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { appStorage } from '@/lib/preview';
 
 /** sellerId and imageUrl are optional so carts saved before they were added still load. */
 export interface CartLine { productId: string; name: string; price: number; quantity: number; stock: number; sellerId?: string; imageUrl?: string | null }
@@ -29,6 +30,6 @@ export const useCart = create<CartState>()(
       remove: (productId) => set((s) => ({ lines: s.lines.filter((l) => l.productId !== productId) })),
       clear: () => set({ lines: [] }),
     }),
-    { name: 'ac-cart' },
+    { name: 'ac-cart', storage: appStorage() },
   ),
 );
