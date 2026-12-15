@@ -87,16 +87,16 @@ export class DemoSeed implements OnApplicationBootstrap {
       ]);
       // Per-order fees on top of GP: 3% transaction fee, ฿1 per order, 7% VAT on the platform's fees.
       await tx.insert(feeSettings).values({ id: FEE_SETTINGS_ID, ...DEFAULT_FEE_SETTINGS, updatedBy: admin.id, updatedAt: now }).onConflictDoNothing();
-      // Affiliate campaigns: what each shop pays affiliates per product. Sunscreen, mango and basket have none running.
+      // Affiliate campaigns: what each shop pays affiliates per product. Running ones started 45 days ago, so `npm run db:mock-orders` can backdate orders that earn commission. Sunscreen, mango and basket have none running.
       const days = (n: number) => new Date(now.getTime() + n * 24 * 60 * 60 * 1000);
       const campaign = (sellerId: string, name: string, startsAt: Date, endsAt: Date, rates: [number, number][]) => ({
         row: { id: randomUUID(), sellerId, name, startsAt, endsAt, createdAt: now, updatedAt: now },
         rates: rates.map(([i, rateBps]) => ({ productId: list[i].id, rateBps })),
       });
       const campaigns = [
-        campaign(seller.id, 'Year-end Sale', days(-1), days(90), [[0, 800], [1, 1000], [2, 1200]]),
+        campaign(seller.id, 'Year-end Sale', days(-45), days(90), [[0, 800], [1, 1000], [2, 1200]]),
         campaign(seller.id, 'Payday Sunscreen Deal', days(10), days(17), [[3, 1500]]),
-        campaign(seller2.id, 'Handmade Week', days(-1), days(60), [[4, 1500], [5, 1000]]),
+        campaign(seller2.id, 'Handmade Week', days(-45), days(60), [[4, 1500], [5, 1000]]),
       ];
       await tx.insert(affiliateCampaigns).values(campaigns.map((c) => c.row));
       await tx.insert(affiliateCampaignProducts).values(campaigns.flatMap((c) => c.rates.map((r) => ({ ...r, campaignId: c.row.id }))));
