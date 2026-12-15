@@ -5,6 +5,7 @@ import type { AuthUser, JwtPayload } from '../../common/interfaces/auth-user.int
 import type { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { SELF_REGISTER_ROLES } from './auth.constants';
+import { passwordSimilarityProblem } from './auth.rules';
 import type { LoginDto } from './dto/login.dto';
 import type { RegisterDto } from './dto/register.dto';
 import { PasswordService } from './password.service';
@@ -28,6 +29,8 @@ export class AuthService {
     if (!(SELF_REGISTER_ROLES as readonly string[]).includes(dto.role)) {
       throw new RuleViolation('This role cannot be self-registered', 'role_not_allowed');
     }
+    const similar = passwordSimilarityProblem(dto.password, dto.email, dto.name);
+    if (similar) throw new RuleViolation(similar, 'password_too_similar');
     const user = await this.users.create({ ...dto, passwordHash: await this.passwords.hash(dto.password) });
     return this.authResult(user);
   }

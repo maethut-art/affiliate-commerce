@@ -2,11 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Badge, Button, Card, ErrorText, Input, Loading, PageHeader, Table, Td } from '@/components/ui';
+import { Badge, Button, Card, ErrorText, Input, Loading, PageHeader, Table, Td, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { money, pct } from '@/lib/format';
 import { useCategories } from '@/lib/queries';
 import type { RateTable } from '@/lib/types';
+import { firstError, hasAtMostDecimals, isBlank } from '@/lib/validation';
+
+const MAX_PERCENT = 50; // MAX_COMMISSION_BPS / 100 in the API
+const rateError = (v: string) =>
+  firstError(
+    isBlank(v) && 'Enter a rate',
+    !hasAtMostDecimals(v, 2) && 'Use a number with up to 2 decimals',
+    Number(v) > MAX_PERCENT && `Rate must be ${MAX_PERCENT}% or less`,
+  );
 
 const toBps = (percent: string) => Math.round(Number(percent) * 100);
 const toPercent = (bps: number) => String(bps / 100);
@@ -60,18 +69,28 @@ function RateEditor({ bps, path, allowClear }: { bps?: number; path: string; all
     mutationFn: (next: number | null) => api(path, { method: 'PUT', body: { bps: next } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'rates'] }),
   });
+  const [tried, setTried] = useState(false);
   const dirty = value !== (bps === undefined ? '' : toPercent(bps));
+  const error = tried ? rateError(value) : undefined;
   return (
-    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (value !== '') save.mutate(toBps(value)); }}>
+    <form
+      noValidate
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (!rateError(value)) save.mutate(toBps(value));
+      }}
+    >
       <div className="relative">
-        <Input type="number" min={0} max={50} step={0.01} value={value} onChange={(e) => setValue(e.target.value)} placeholder="–" className="w-28 py-2 pr-8" aria-label="Rate in percent" />
+        <Input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} placeholder="–" aria-invalid={!!error} className={cx('w-28 py-2 pr-8', error && '!border-danger')} aria-label="Rate in percent" />
         <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-ink-3">%</span>
       </div>
-      <Button type="submit" variant="secondary" disabled={!dirty || value === '' || save.isPending}>Save</Button>
+      <Button type="submit" variant="secondary" disabled={!dirty || save.isPending}>Save</Button>
       {allowClear && bps !== undefined && (
         <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Use default</Button>
       )}
-      {save.error && <span className="text-xs text-danger">{save.error.message}</span>}
+      {(error ?? save.error) && <span className="w-full text-xs font-semibold text-danger">{error ?? save.error?.message}</span>}
     </form>
   );
 }

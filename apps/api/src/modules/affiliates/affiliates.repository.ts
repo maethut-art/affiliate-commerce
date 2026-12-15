@@ -15,6 +15,11 @@ export class AffiliatesRepository {
     return row ?? null;
   }
 
+  async findByBankAccountNo(bankAccountNo: string): Promise<AffiliateProfile | null> {
+    const [row] = await this.db.select().from(affiliates).where(eq(affiliates.bankAccountNo, bankAccountNo)).limit(1);
+    return row ?? null;
+  }
+
   async save(p: AffiliateProfile): Promise<void> {
     const { userId: _userId, ...rest } = p;
     await this.db.insert(affiliates).values(p).onConflictDoUpdate({ target: affiliates.userId, set: rest });

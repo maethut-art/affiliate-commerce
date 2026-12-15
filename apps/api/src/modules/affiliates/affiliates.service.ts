@@ -22,6 +22,11 @@ export class AffiliatesService {
     if (role === 'ADMIN') throw new ForbiddenError('Admins cannot be affiliates', 'admin_not_allowed');
     const existing = await this.affiliates.findByUserId(userId);
     const profile = applyAsAffiliate(existing, userId, input, new Date());
+    // One bank account per affiliate: stops one person collecting through several accounts.
+    const sameBank = await this.affiliates.findByBankAccountNo(profile.bankAccountNo);
+    if (sameBank && sameBank.userId !== userId) {
+      throw new ConflictError('This bank account is already used by another affiliate', 'bank_account_taken');
+    }
     await this.affiliates.save(profile);
     return profile;
   }
