@@ -1,4 +1,6 @@
 import { useAuth } from '@/stores/auth';
+import { previewAs } from './preview';
+import { mockApi } from './preview-mock';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
@@ -9,6 +11,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  if (previewAs) return mockApi<T>(previewAs, path, opts); // /process previews never call the API
   const token = useAuth.getState().token;
   const res = await fetch(`${API_URL}${path}`, {
     method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),

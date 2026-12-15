@@ -1,0 +1,183 @@
+/**
+ * Mock data for /process previews. Inside a preview (lib/preview.ts) `api()` answers from here
+ * instead of calling the API, so every step shows a full, realistic screen instantly and the
+ * same way every time. Nothing here is ever sent to or saved by the API.
+ */
+import { ApiError } from './api';
+import type { DemoAccount } from './preview';
+import type {
+  AffiliateLink, AffiliateListItem, AffiliateProfile, AffiliateSummary, Category, Commission,
+  Order, OrderStatus, PayableBalance, Payout, Product, RateTable, User,
+} from './types';
+import type { CartLine } from '@/stores/cart';
+
+const DAY = 24 * 60 * 60 * 1000;
+const at = (daysAgo: number, hour = 10) => {
+  const d = new Date(Date.now() - daysAgo * DAY);
+  d.setHours(hour, 15, 0, 0);
+  return d.toISOString();
+};
+/** Stable ids that look like real ones (their first 8 characters are shown as order numbers). */
+const uuid = (group: number, n: number) => {
+  const head = ((group * 2_654_435_761 + n * 40_503) >>> 0).toString(16).padStart(8, '0');
+  return `${head}-0000-4000-8${group}00-${String(n).padStart(12, '0')}`;
+};
+
+/** A soft gradient tile with a big emoji, as an inline SVG, so mock products need no image files. */
+const art = (emoji: string, from: string, to: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${from}'/><stop offset='1' stop-color='${to}'/></linearGradient></defs><rect width='600' height='600' fill='url(#g)'/><circle cx='300' cy='310' r='175' fill='#fff' opacity='.4'/><text x='300' y='320' font-size='210' text-anchor='middle' dominant-baseline='middle'>${emoji}</text></svg>`,
+  )}`;
+
+// ---------- people ----------
+export const MOCK_USERS: Record<DemoAccount, User> = {
+  buyer: { id: uuid(1, 1), email: 'buyer@demo.test', name: 'Somchai Buyer', role: 'BUYER' },
+  seller: { id: uuid(1, 2), email: 'seller@demo.test', name: 'Siam Goods Shop', role: 'SELLER' },
+  affiliate: { id: uuid(1, 3), email: 'affiliate@demo.test', name: 'Nok Reviews', role: 'BUYER' },
+  admin: { id: uuid(1, 4), email: 'admin@demo.test', name: 'Platform Admin', role: 'ADMIN' },
+  applicant: { id: uuid(1, 7), email: 'pending@demo.test', name: 'New Creator', role: 'BUYER' },
+};
+const SELLER_2 = uuid(1, 5);
+const OTHER_BUYER = uuid(1, 6);
+
+// ---------- catalogue ----------
+const CATEGORIES: Category[] = [
+  { id: 'fashion', name: 'Fashion' },
+  { id: 'beauty', name: 'Beauty' },
+  { id: 'electronics', name: 'Electronics' },
+  { id: 'home', name: 'Home & Living' },
+  { id: 'food', name: 'Food & Snacks' },
+];
+
+const product = (n: number, name: string, categoryId: string, price: number, stock: number, image: string, description: string, extra: Partial<Product> = {}): Product => ({
+  id: uuid(2, n), sellerId: MOCK_USERS.seller.id, categoryId, name, description, price, stock, imageUrl: image, active: true, createdAt: at(30 - n), ...extra,
+});
+
+const PRODUCTS: Product[] = [
+  product(1, 'Thai Herbal Face Serum', 'beauty', 45_000, 24, art('🧴', '#fde2cf', '#f7b48a'), 'Lemongrass and turmeric serum, made in small batches in Chiang Mai. 30 ml.'),
+  product(2, 'Power Bank 20,000 mAh', 'electronics', 69_000, 80, art('🔋', '#f6d4c2', '#d98a62'), 'USB-C PD 22.5W fast charging. Charges a phone about four times.'),
+  product(3, 'Indigo Cotton Shirt', 'fashion', 89_000, 3, art('👕', '#d6e2f5', '#7f9cd1'), 'Hand-dyed indigo cotton from Sakon Nakhon. Relaxed fit.', { sellerId: SELLER_2 }),
+  product(4, 'Dried Mango Gift Box', 'food', 25_000, 0, art('🥭', '#fff0c2', '#f6c35b'), 'Nam Dok Mai mango, no added sugar. 250 g gift box.'),
+  product(5, 'Wireless Earbuds Pro', 'electronics', 129_000, 15, art('🎧', '#e6e1f3', '#a99bd6'), 'Noise cancelling, 30 hours with the case.'),
+  product(6, 'Handwoven Rattan Basket', 'home', 59_000, 12, art('🧺', '#f3e3c8', '#cf9f5f'), 'Woven by a family workshop in Ang Thong.', { sellerId: SELLER_2 }),
+  product(7, 'Jasmine Body Lotion', 'beauty', 32_000, 40, art('🌼', '#fdf3d0', '#f2cf6b'), 'Light jasmine rice lotion for everyday use. 200 ml.'),
+  product(8, 'Ceramic Coffee Mug Set', 'home', 49_000, 9, art('☕', '#ece4dc', '#b9967a'), 'Set of two celadon mugs.', { active: false }),
+];
+export const MOCK_PRODUCT_ID = PRODUCTS[1].id;
+const byId = (id: string) => PRODUCTS.find((p) => p.id === id)!;
+
+// ---------- orders ----------
+const order = (n: number, buyerId: string, status: OrderStatus, lines: [number, number][], daysAgo: number, refCode: string | null = null): Order => {
+  const items = lines.map(([p, quantity], i) => {
+    const prod = byId(uuid(2, p));
+    return { id: uuid(4, n * 10 + i), productId: prod.id, categoryId: prod.categoryId, name: prod.name, unitPrice: prod.price, quantity };
+  });
+  return {
+    id: uuid(3, n), buyerId, sellerId: MOCK_USERS.seller.id, status, items, refCode,
+    total: items.reduce((s, i) => s + i.unitPrice * i.quantity, 0), createdAt: at(daysAgo, 9), updatedAt: at(Math.max(0, daysAgo - 1), 16),
+  };
+};
+
+const BUYER_ORDERS: Order[] = [
+  order(1, MOCK_USERS.buyer.id, 'PAID', [[1, 2]], 0, 'NOKDEMO1'),
+  order(2, MOCK_USERS.buyer.id, 'SHIPPED', [[5, 1]], 2),
+  order(3, MOCK_USERS.buyer.id, 'COMPLETED', [[2, 1], [7, 2]], 6, 'NOKDEMO1'),
+  order(4, MOCK_USERS.buyer.id, 'CANCELLED', [[4, 3]], 9),
+];
+const SELLER_ORDERS: Order[] = [
+  order(5, OTHER_BUYER, 'PAID', [[7, 3]], 0),
+  ...BUYER_ORDERS,
+  order(6, OTHER_BUYER, 'COMPLETED', [[2, 2]], 12),
+];
+
+export const MOCK_CART: CartLine[] = [
+  { productId: PRODUCTS[0].id, name: PRODUCTS[0].name, price: PRODUCTS[0].price, quantity: 2, stock: PRODUCTS[0].stock, sellerId: PRODUCTS[0].sellerId, imageUrl: PRODUCTS[0].imageUrl },
+  { productId: PRODUCTS[2].id, name: PRODUCTS[2].name, price: PRODUCTS[2].price, quantity: 1, stock: PRODUCTS[2].stock, sellerId: PRODUCTS[2].sellerId, imageUrl: PRODUCTS[2].imageUrl },
+];
+
+// ---------- affiliates ----------
+const profile = (n: number, displayName: string, status: AffiliateProfile['status'], extra: Partial<AffiliateProfile> = {}): AffiliateProfile => ({
+  userId: uuid(5, n), status, displayName, channelType: 'TIKTOK', channelUrl: `https://www.tiktok.com/@${displayName.toLowerCase().replace(/\s+/g, '')}`,
+  audienceSize: 12_000 * n, bankName: 'Kasikornbank', bankAccountNo: `12345678${String(n).padStart(2, '0')}`, bankAccountName: displayName,
+  reviewNote: null, reviewedBy: null, reviewedAt: null, appliedAt: at(20 - n * 3), updatedAt: at(10 - n), ...extra,
+});
+const NOK: AffiliateProfile = profile(1, 'Nok Reviews', 'APPROVED', { userId: MOCK_USERS.affiliate.id, reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(15) });
+
+const APPLICANT: AffiliateProfile = profile(2, 'New Creator', 'PENDING', { userId: MOCK_USERS.applicant.id, channelType: 'YOUTUBE', channelUrl: 'https://www.youtube.com/@newcreator', appliedAt: at(0, 8) });
+
+const ADMIN_AFFILIATES: AffiliateListItem[] = [
+  { ...APPLICANT, email: 'pending@demo.test', userName: 'New Creator' },
+  { ...profile(3, 'Mint Picks', 'PENDING', { channelType: 'INSTAGRAM', channelUrl: 'https://instagram.com/mintpicks', appliedAt: at(1) }), email: 'mint@example.com', userName: 'Mint' },
+  { ...NOK, email: MOCK_USERS.affiliate.email, userName: MOCK_USERS.affiliate.name },
+  { ...profile(4, 'Ploy Daily', 'SUSPENDED', { reviewNote: 'Posted misleading prices', reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(4) }), email: 'ploy@example.com', userName: 'Ploy' },
+  { ...profile(5, 'Deal Hunter', 'REJECTED', { channelType: 'WEBSITE', channelUrl: 'https://dealhunter.example.com', reviewNote: 'Channel link does not work', reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(7) }), email: 'deals@example.com', userName: 'Deal Hunter' },
+];
+
+const LINKS: AffiliateLink[] = [
+  { id: uuid(6, 1), code: 'NOKDEMO1', affiliateUserId: NOK.userId, productId: PRODUCTS[0].id, createdAt: at(14), productName: PRODUCTS[0].name, productPrice: PRODUCTS[0].price, clicks: 214, orders: 11, earned: 49_500 },
+  { id: uuid(6, 2), code: 'NOK7KQ2P', affiliateUserId: NOK.userId, productId: PRODUCTS[4].id, createdAt: at(9), productName: PRODUCTS[4].name, productPrice: PRODUCTS[4].price, clicks: 96, orders: 5, earned: 19_350 },
+  { id: uuid(6, 3), code: 'NOKM4NG0', affiliateUserId: NOK.userId, productId: PRODUCTS[3].id, createdAt: at(3), productName: PRODUCTS[3].name, productPrice: PRODUCTS[3].price, clicks: 32, orders: 2, earned: 2_500 },
+];
+
+const commission = (n: number, o: Order, status: Commission['status'], rateBps: number, extra: Partial<Commission> = {}): Commission => {
+  const items = o.items.map((i) => ({ productId: i.productId, productName: i.name, categoryId: i.categoryId, baseAmount: i.unitPrice * i.quantity, rateBps, amount: Math.floor((i.unitPrice * i.quantity * rateBps) / 10_000) }));
+  return {
+    id: uuid(7, n), orderId: o.id, affiliateUserId: NOK.userId, affiliateName: NOK.displayName, linkId: LINKS[0].id, buyerId: o.buyerId,
+    orderStatus: o.status, orderTotal: o.total, amount: items.reduce((s, i) => s + i.amount, 0), status, items,
+    reviewNote: null, reviewedBy: null, reviewedAt: null, payoutId: null, createdAt: o.createdAt, updatedAt: o.updatedAt, ...extra,
+  };
+};
+const PAYOUTS: Payout[] = [
+  { id: uuid(8, 1), affiliateUserId: NOK.userId, affiliateName: NOK.displayName, amount: 27_000, commissionCount: 4, reference: 'KB-20261201-0042', paidBy: MOCK_USERS.admin.id, createdAt: at(14, 15) },
+  { id: uuid(8, 2), affiliateUserId: NOK.userId, affiliateName: NOK.displayName, amount: 15_000, commissionCount: 2, reference: 'KB-20261208-0117', paidBy: MOCK_USERS.admin.id, createdAt: at(7, 15) },
+];
+const COMMISSIONS: Commission[] = [
+  commission(1, BUYER_ORDERS[0], 'PENDING', 1000),
+  commission(2, { ...BUYER_ORDERS[2], status: 'COMPLETED' }, 'PENDING', 500),
+  commission(3, order(7, OTHER_BUYER, 'COMPLETED', [[1, 2]], 5, 'NOKDEMO1'), 'APPROVED', 1000, { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(3) }),
+  commission(4, order(8, OTHER_BUYER, 'COMPLETED', [[5, 1]], 11, 'NOK7KQ2P'), 'PAID', 300, { reviewedBy: MOCK_USERS.admin.id, reviewedAt: at(9), payoutId: PAYOUTS[1].id }),
+  commission(5, BUYER_ORDERS[3], 'REJECTED', 1000, { reviewNote: 'Order cancelled', reviewedAt: at(8) }),
+];
+const SUMMARY: AffiliateSummary = { clicks: 342, orders: 18, pendingAmount: 13_500, approvedAmount: 9_000, paidAmount: 42_000, rejectedAmount: 7_500 };
+const BALANCES: PayableBalance[] = [
+  { affiliateUserId: NOK.userId, displayName: NOK.displayName, bankName: NOK.bankName, bankAccountNo: NOK.bankAccountNo, bankAccountName: NOK.bankAccountName, amount: 9_000, commissionCount: 1 },
+  { affiliateUserId: uuid(5, 3), displayName: 'Mint Picks', bankName: 'SCB', bankAccountNo: '1112223334', bankAccountName: 'Mint', amount: 15_600, commissionCount: 3 },
+];
+const RATES: RateTable = { defaultBps: 500, byCategory: { beauty: 1000, electronics: 300 } };
+
+// ---------- router ----------
+const withStatus = <T extends { status: string }>(rows: T[], q: URLSearchParams) => (q.get('status') ? rows.filter((r) => r.status === q.get('status')) : rows);
+
+function route(account: DemoAccount | 'guest', method: string, path: string): unknown {
+  const [p, qs] = path.split('?');
+  const q = new URLSearchParams(qs);
+  if (method !== 'GET') throw new ApiError(400, 'This is a preview: changes are not saved.', 'preview_read_only');
+
+  if (p === '/categories') return CATEGORIES;
+  if (p === '/products') {
+    const text = (q.get('q') ?? '').toLowerCase();
+    return PRODUCTS.filter((x) => x.active && (!q.get('categoryId') || x.categoryId === q.get('categoryId')) && x.name.toLowerCase().includes(text));
+  }
+  const productMatch = p.match(/^\/products\/([^/]+)$/);
+  if (productMatch) return PRODUCTS.find((x) => x.id === productMatch[1]) ?? PRODUCTS[1];
+  if (p === '/orders/mine') return account === 'buyer' ? BUYER_ORDERS : [];
+  if (p === '/seller/products') return PRODUCTS.filter((x) => x.sellerId === MOCK_USERS.seller.id);
+  if (p === '/seller/orders') return SELLER_ORDERS;
+  if (p === '/affiliate/me') return { profile: account === 'affiliate' ? NOK : account === 'applicant' ? APPLICANT : null };
+  if (p === '/affiliate/me/summary') return SUMMARY;
+  if (p === '/affiliate/me/links') return LINKS;
+  if (p === '/affiliate/me/commissions') return withStatus(COMMISSIONS, q);
+  if (p === '/affiliate/me/payouts') return PAYOUTS;
+  if (p === '/admin/affiliates') return withStatus(ADMIN_AFFILIATES, q);
+  if (p === '/admin/commissions') return withStatus(COMMISSIONS, q);
+  if (p === '/admin/commission-rates') return RATES;
+  if (p === '/admin/payouts/balances') return BALANCES;
+  if (p === '/admin/payouts') return PAYOUTS;
+  throw new ApiError(404, `No preview data for ${p}`);
+}
+
+/** Same contract as api(): resolves with a fresh copy of the mock data, or rejects with ApiError. */
+export async function mockApi<T>(account: DemoAccount | 'guest', path: string, opts: { method?: string; body?: unknown }): Promise<T> {
+  const method = opts.method ?? (opts.body === undefined ? 'GET' : 'POST');
+  return structuredClone(route(account, method, path)) as T;
+}
