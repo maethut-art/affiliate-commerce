@@ -63,9 +63,20 @@ Commission:  PENDING ──admin approve (order COMPLETED)──▶ APPROVED ─
 
 1. An approved affiliate opens a product and clicks **Get my link**, which gives `/products/:id?ref=CODE`.
 2. A visitor opens the link. The click is recorded and the code is remembered for **30 days**; the last click wins.
-3. At checkout the code is sent with the order. The API creates **one commission transaction per order** with a line for each item: `item price × qty × category rate`, rounded down to the satang. The rate is stored with the commission, so later rate changes don't affect it.
-4. No commission is created for self-referrals (the affiliate is the buyer or the seller), unknown codes, or links of affiliates who are not approved.
+3. At checkout the code is sent with the order. The API creates **one commission transaction per order** with a line for each item that is in the seller's running **affiliate campaign**: `item price × qty × campaign rate`, rounded down to the satang. Items not in a running campaign earn nothing. The rate is stored with the commission, so later changes don't affect it.
+4. No commission is created for self-referrals (the affiliate is the buyer or the seller), unknown codes, links of affiliates who are not approved, or orders with no campaign product.
 5. Seller ships → buyer confirms receipt → the admin approves the commission → the admin records a bank transfer reference → all approved commissions of that affiliate become PAID in one payout.
+
+**Who sets what.** Sellers run affiliate campaigns (Seller center → Affiliate campaigns): a name, a start and end, and a commission of 1–50% on each chosen product. A product can be in only one campaign at a time, and the seller pays the commission. Separately, the admin sets the **platform fees** (Admin → Fees), charged on every sale like Shopee:
+
+| Fee | How it's worked out | Demo value |
+|---|---|---|
+| Commission fee (GP) | item price × qty × category rate (or the default) | 5%; electronics 3%, beauty 10% |
+| Transaction fee | order total × rate | 3% |
+| Fee per order | flat amount | ฿1 |
+| VAT | (GP + transaction fee + fee per order) × rate | 7% |
+
+Each part is rounded down to the satang and stored on the order at checkout. The seller's order shows what they receive: `total − GP − transaction fee − fee per order − VAT − affiliate commission`.
 
 All money is stored as integer **satang** and all rates as **basis points** (500 = 5%).
 
@@ -84,9 +95,11 @@ apps/api/src/
     users/             user accounts
     categories/        product categories
     products/          catalog + seller product management
-    orders/            checkout (one order per seller), order status
+    fees/              platform fees: GP per category, transaction fee, fee per order, VAT
+    orders/            checkout (one order per seller, fees stored on the order), order status
     affiliates/        applications, admin approval, links, clicks
-    commissions/       commission transactions, payouts, rate settings
+    campaigns/         sellers' affiliate campaigns: commission per product, with dates
+    commissions/       commission transactions (at campaign rates), payouts
 ```
 
 Each module follows the same shape: `<name>.module.ts`, `<name>.controller.ts` (HTTP only), `<name>.service.ts` (business logic), `<name>.repository.ts` (Drizzle queries), `dto/` (validated request bodies), `entities/` (Drizzle tables + row types). Pure business rules that are worth unit-testing on their own live in `<name>.rules.ts` next to a `.rules.spec.ts`.

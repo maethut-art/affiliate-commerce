@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { EventBus } from '../../common/events/event-bus.service';
 import { ConflictError, NotFoundError } from '../../common/exceptions/domain.exception';
+import { gpRateFor } from '../fees/fees.rules';
+import { FeeSettingsService } from '../fees/fee-settings.service';
+import { GpRatesService } from '../fees/gp-rates.service';
 import { ProductsService } from '../products/products.service';
 import type { Order, OrderStatus } from './entities/order.entity';
 import { buildOrders, type CartLine, changeStatus, type OrderActor } from './orders.rules';
@@ -12,12 +15,24 @@ export class OrdersService {
   constructor(
     private readonly orders: OrdersRepository,
     private readonly products: ProductsService,
+    private readonly gp: GpRatesService,
+    private readonly feeSettings: FeeSettingsService,
     private readonly events: EventBus,
   ) {}
 
   async checkout(buyerId: string, lines: CartLine[], refCode: string | null): Promise<Order[]> {
     const products = await this.products.findManyByIds([...new Set(lines.map((l) => l.productId))]);
-    const orders = buildOrders({ buyerId, lines, products, refCode: refCode?.trim() || null, newId: randomUUID, now: new Date() });
+    const [gp, fees] = await Promise.all([this.gp.getTable(), this.feeSettings.get()]);
+    const orders = buildOrders({
+      buyerId,
+      lines,
+      products,
+      refCode: refCode?.trim() || null,
+      gpBpsFor: (categoryId) => gpRateFor(gp, categoryId),
+      fees,
+      newId: randomUUID,
+      now: new Date(),
+    });
     await this.orders.placeOrders(orders);
 
     for (const o of orders) {

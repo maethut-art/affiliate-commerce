@@ -6,10 +6,10 @@ import { CommissionTable } from '@/components/commission-table';
 import { ProductCard, ProductImage } from '@/components/product-card';
 import { Badge, Button, ButtonLink, Card, CheckIcon, Empty, ErrorText, Field, Input, Loading, PageHeader, SectionTitle, Select, Stat, StatusBadge, Table, Tabs, Td, cx } from '@/components/ui';
 import { api } from '@/lib/api';
-import { affiliateUrl, date, money } from '@/lib/format';
+import { affiliateUrl, date, money, pct } from '@/lib/format';
 import { previewOpen } from '@/lib/preview';
 import { useCategoryNames, useMyAffiliate } from '@/lib/queries';
-import { type AffiliateLink, type AffiliateProfile, type AffiliateSummary, CHANNEL_TYPES, type ChannelType, type Commission, type CommissionStatus, type Payout, type Product } from '@/lib/types';
+import { type AffiliateLink, type AffiliateProfile, type AffiliateSummary, type CampaignOffer, CHANNEL_TYPES, type ChannelType, type Commission, type CommissionStatus, type Payout, type Product } from '@/lib/types';
 import { digitsOnly, firstError, isBlank, isHttpUrl, isWholeNumber, useFormValidation } from '@/lib/validation';
 
 export function AffiliateHome() {
@@ -49,7 +49,7 @@ export function AffiliateHome() {
 const STEPS = [
   { title: 'Apply in 2 minutes', body: 'Tell us where you post and where to send your money.' },
   { title: 'Share your links', body: 'Pick any product and get your own link to post anywhere.' },
-  { title: 'Get paid', body: 'Earn up to 10% when someone buys — paid straight to your bank.' },
+  { title: 'Get paid', body: 'Shops set a commission on each product. Earn it when someone buys — paid straight to your bank.' },
 ];
 
 function Join() {
@@ -277,6 +277,11 @@ function NewLink() {
     queryFn: () => api<Product[]>(`/products?q=${encodeURIComponent(q)}`),
     enabled: q.length > 0,
   });
+  const offers = useOffers();
+  const everything = useQuery({ queryKey: ['products', '', ''], queryFn: () => api<Product[]>('/products?'), enabled: q.length === 0 });
+  const byId = new Map((everything.data ?? []).map((p) => [p.id, p]));
+  const top = (offers.data ?? []).flatMap((o) => byId.get(o.productId) ?? []).slice(0, 6);
+  const offerFor = new Map((offers.data ?? []).map((o) => [o.productId, o]));
   const create = useMutation({
     mutationFn: (productId: string) => api<AffiliateLink>('/affiliate/me/links', { body: { productId } }),
     onSuccess: async (link) => {
@@ -287,27 +292,41 @@ function NewLink() {
     },
   });
 
+  const row = (p: Product) => {
+    const offer = offerFor.get(p.id);
+    return (
+      <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-white p-3">
+        <ProductImage product={p} className="size-12 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold">{p.name}</div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
+            {money(p.price)}
+            {offer ? <Badge tone="olive">Earn {pct(offer.rateBps)}</Badge> : <Badge>No commission now</Badge>}
+          </div>
+          {offer && <div className="mt-0.5 truncate text-xs text-ink-3">{offer.campaignName} · until {date(offer.endsAt)}</div>}
+        </div>
+        <Button disabled={create.isPending} onClick={() => create.mutate(p.id)}>
+          {made?.productId === p.id ? 'Copied!' : 'Get link'}
+        </Button>
+      </li>
+    );
+  };
+
   return (
     <Card className="bg-sun-soft ring-1 ring-sun/40">
       <h2 className="font-display text-2xl font-bold">Create a new link ✦</h2>
-      <p className="mt-1 text-sm text-ink-2">Search a product — we’ll make your link and copy it for you.</p>
+      <p className="mt-1 text-sm text-ink-2">Search a product — we’ll make your link and copy it for you. You earn the commission its shop has set while their campaign runs.</p>
       <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Try “mango” or “earbuds”" className="mt-4 max-w-md" aria-label="Search products" />
-      {q && (
+      {q ? (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {results.isPending ? <li><Loading /></li> : (results.data ?? []).slice(0, 6).map((p) => (
-            <li key={p.id} className="flex items-center gap-3 rounded-2xl bg-white p-3">
-              <ProductImage product={p} className="size-12 rounded-xl" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{p.name}</div>
-                <div className="text-sm text-ink-3">{money(p.price)}</div>
-              </div>
-              <Button disabled={create.isPending} onClick={() => create.mutate(p.id)}>
-                {made?.productId === p.id ? 'Copied!' : 'Get link'}
-              </Button>
-            </li>
-          ))}
+          {results.isPending ? <li><Loading /></li> : (results.data ?? []).slice(0, 6).map((p) => row(p))}
           {results.data?.length === 0 && <li className="text-sm text-ink-3">No products match.</li>}
         </ul>
+      ) : top.length > 0 && (
+        <>
+          <h3 className="mt-5 text-xs font-semibold tracking-wide text-ink-3 uppercase">Top commissions right now</h3>
+          <ul className="mt-2 grid gap-3 sm:grid-cols-2">{top.map((p) => row(p))}</ul>
+        </>
       )}
       {made && <p className="mt-4 rounded-2xl bg-white px-4 py-3 font-mono text-xs break-all">{made.url}</p>}
       <ErrorText error={create.error} />
@@ -315,20 +334,26 @@ function NewLink() {
   );
 }
 
+/** Products in a running campaign and the commission each pays. */
+const useOffers = () => useQuery({ queryKey: ['affiliate', 'offers'], queryFn: () => api<CampaignOffer[]>('/affiliate/offers') });
+
 function Links() {
   const links = useQuery({ queryKey: ['affiliate', 'links'], queryFn: () => api<AffiliateLink[]>('/affiliate/me/links') });
+  const offers = useOffers();
+  const offerFor = new Map((offers.data ?? []).map((o) => [o.productId, o]));
   const [copied, setCopied] = useState<string | null>(null);
   if (links.isPending) return <Loading />;
   if (links.error) return <ErrorText error={links.error} />;
   if (links.data.length === 0) return <Empty>No links yet — search for a product above to make your first one.</Empty>;
   return (
-    <Table head={['Product', 'Link', 'Clicks', 'Orders', 'Earned', '']}>
+    <Table head={['Product', 'Link', 'Commission now', 'Clicks', 'Orders', 'Earned', '']}>
       {links.data.map((l) => {
         const url = affiliateUrl(l.productId, l.code);
         return (
           <tr key={l.id}>
             <Td className="font-semibold">{l.productName}<div className="text-sm font-normal text-ink-3">{money(l.productPrice)}</div></Td>
             <Td><span className="rounded-lg bg-cream px-2 py-1 font-mono text-xs">{l.code}</span></Td>
+            <Td>{offerFor.has(l.productId) ? <Badge tone="olive">{pct(offerFor.get(l.productId)!.rateBps)}</Badge> : <span className="text-sm text-ink-3">None</span>}</Td>
             <Td className="tabular-nums">{l.clicks}</Td>
             <Td className="tabular-nums">{l.orders}</Td>
             <Td className="font-display text-lg font-bold tabular-nums">{money(l.earned)}</Td>

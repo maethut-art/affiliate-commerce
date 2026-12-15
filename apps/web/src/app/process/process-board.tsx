@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 import { LivePreview, previewSrc } from '@/components/live-preview';
-import { Badge, Card, PageHeader, StatusBadge, cx } from '@/components/ui';
+import { Card, PageHeader, StatusBadge, cx } from '@/components/ui';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
+import { ActorBadge } from './actor-badge';
 import { type Actor, ACTORS, type Flow, FLOWS, type ProcessStep, type StateValue } from './flows';
+import { MoneyGuide } from './money-guide';
 
 /** The open flow lives in the URL hash (e.g. /process#affiliate), so each flow can be linked to. */
 const subscribeHash = (onChange: () => void) => {
@@ -14,12 +16,15 @@ const subscribeHash = (onChange: () => void) => {
 };
 const useHash = () => useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => '');
 
-const ActorBadge = ({ actor }: { actor: Actor }) => <Badge tone={ACTORS[actor].tone}>{ACTORS[actor].label}</Badge>;
+
+const MONEY_TAB = 'money';
 
 export function ProcessBoard() {
   const hash = useHash();
+  // #money opens the Money and fees guide instead of a flow.
+  const showMoney = hash === MONEY_TAB;
   const flow = FLOWS.find((f) => f.id === hash) ?? FLOWS[0];
-  const flowId = flow.id;
+  const flowId = showMoney ? MONEY_TAB : flow.id;
   return (
     <>
       <PageHeader
@@ -40,8 +45,17 @@ export function ProcessBoard() {
             <span className={cx('ml-1.5 tabular-nums', f.id === flowId ? 'text-peach/80' : 'text-ink-3')}>· {f.steps.length}</span>
           </a>
         ))}
+        <a
+          href={`#${MONEY_TAB}`}
+          role="tab"
+          aria-selected={showMoney}
+          className={cx('rounded-full px-4 py-2 text-sm font-semibold transition-colors', showMoney ? 'bg-ink text-white' : 'bg-sun-soft text-ink ring-[1.5px] ring-sun/50 ring-inset hover:bg-sun-soft/70')}
+        >
+          ฿ Money &amp; fees
+        </a>
       </div>
 
+      {showMoney ? <MoneyGuide /> : (
       <div key={flow.id}>
         <h2 className="font-display text-3xl font-bold tracking-tight">{flow.title}</h2>
         <p className="mt-1 mb-6 max-w-3xl text-ink-2">{flow.summary}</p>
@@ -67,6 +81,7 @@ export function ProcessBoard() {
           </div>
         </section>
       </div>
+      )}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { ImageDrop } from '@/components/image-drop';
 import { ProductImage } from '@/components/product-card';
-import { Badge, Button, Empty, ErrorText, Field, Input, Loading, PageHeader, Select, Stat, StatusBadge, Table, Td, Textarea } from '@/components/ui';
+import { Badge, Button, Empty, ErrorText, Field, Input, Loading, PageHeader, Select, Stat, StatusBadge, Table, Td, TextLink, Textarea } from '@/components/ui';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useCategories, useCategoryNames } from '@/lib/queries';
@@ -56,7 +56,7 @@ export default function SellerProductsPage() {
         <Stat label="Low stock" value={products.data ? lowStock : '–'} hint="5 or fewer left" />
       </div>
       <p className="mb-8 rounded-2xl bg-olive-soft px-5 py-3 text-sm text-olive ring-1 ring-olive-line">
-        ✿ Affiliate commission is paid by the platform — it’s never taken from your sales.
+        ✿ Want creators to promote your products? Set the commission they earn in <TextLink href="/seller/campaigns">Affiliate campaigns</TextLink>.
       </p>
 
       {products.isPending ? <Loading /> : products.error ? <ErrorText error={products.error} /> : list.length === 0 ? (

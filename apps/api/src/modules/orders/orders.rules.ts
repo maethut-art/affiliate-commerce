@@ -2,6 +2,8 @@
  * Pure order rules: no I/O, no framework. Unit-tested in orders.rules.spec.ts.
  */
 import { ForbiddenError, RuleViolation } from '../../common/exceptions/domain.exception';
+import type { FeeSettings } from '../fees/entities/fee-settings.entity';
+import { calculateFees } from '../fees/fees.rules';
 import type { Order, OrderItem, OrderStatus } from './entities/order.entity';
 
 export type OrderActor = 'BUYER' | 'SELLER';
@@ -22,16 +24,22 @@ export interface CartLine {
   quantity: number;
 }
 
-/** Splits a cart into one order per seller (payment is simulated as captured at checkout). */
+/**
+ * Splits a cart into one order per seller (payment is simulated as captured at checkout).
+ * `gpBpsFor` gives the platform's GP rate for a category; it is kept on each item. The platform's
+ * fees (GP, transaction fee, order fee, VAT) are worked out per order with `fees` and kept on it.
+ */
 export function buildOrders(params: {
   buyerId: string;
   lines: CartLine[];
   products: OrderableProduct[];
   refCode: string | null;
+  gpBpsFor: (categoryId: string) => number;
+  fees: FeeSettings;
   newId: () => string;
   now: Date;
 }): Order[] {
-  const { buyerId, products, refCode, newId, now } = params;
+  const { buyerId, products, refCode, gpBpsFor, fees, newId, now } = params;
   if (params.lines.length === 0) throw new RuleViolation('Cart is empty', 'empty_cart');
 
   const qtyByProduct = new Map<string, number>();
@@ -50,7 +58,7 @@ export function buildOrders(params: {
     if (p.sellerId === buyerId) throw new RuleViolation('You cannot buy your own product', 'own_product');
     if (p.stock < quantity) throw new RuleViolation(`Not enough stock for "${p.name}"`, 'insufficient_stock');
     const items = bySeller.get(p.sellerId) ?? [];
-    items.push({ id: newId(), productId, categoryId: p.categoryId, name: p.name, unitPrice: p.price, quantity });
+    items.push({ id: newId(), productId, categoryId: p.categoryId, name: p.name, unitPrice: p.price, quantity, gpBps: gpBpsFor(p.categoryId) });
     bySeller.set(p.sellerId, items);
   }
 
@@ -61,6 +69,7 @@ export function buildOrders(params: {
     status: 'PAID' as const,
     items,
     total: items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0),
+    ...calculateFees(items.map((i) => ({ lineTotal: i.unitPrice * i.quantity, gpBps: i.gpBps })), fees),
     refCode,
     createdAt: now,
     updatedAt: now,

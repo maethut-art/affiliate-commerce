@@ -10,7 +10,7 @@ export type CommissionStatus = (typeof COMMISSION_STATUSES)[number];
 export const ORDER_STATUS_MIRROR = ['PAID', 'SHIPPED', 'COMPLETED', 'CANCELLED'] as const;
 export type OrderStatusMirror = (typeof ORDER_STATUS_MIRROR)[number];
 
-/** One commission transaction per attributed order. */
+/** One commission transaction per attributed order. The seller pays it, at the rates of their running campaign. */
 export const commissions = pgTable(
   'commissions',
   {
@@ -23,6 +23,8 @@ export const commissions = pgTable(
       .notNull()
       .references(() => affiliateLinks.id),
     buyerId: uuid('buyer_id').notNull(),
+    /** the shop that sold the order and pays this commission */
+    sellerId: uuid('seller_id').notNull(),
     orderStatus: text('order_status', { enum: ORDER_STATUS_MIRROR }).notNull(),
     orderTotal: integer('order_total').notNull(),
     amount: integer('amount').notNull(),
@@ -37,6 +39,7 @@ export const commissions = pgTable(
   (t) => [
     index('commissions_affiliate_status_idx').on(t.affiliateUserId, t.status),
     index('commissions_status_idx').on(t.status),
+    index('commissions_seller_idx').on(t.sellerId),
   ],
 );
 
@@ -52,8 +55,11 @@ export const commissionItems = pgTable(
     categoryId: text('category_id').notNull(),
     /** unitPrice x quantity, satang */
     baseAmount: integer('base_amount').notNull(),
+    /** seller campaign rate at the time of the order */
     rateBps: integer('rate_bps').notNull(),
     amount: integer('amount').notNull(),
+    /** the seller campaign the rate came from (null for orders before campaigns existed) */
+    campaignId: uuid('campaign_id'),
   },
   (t) => [index('commission_items_commission_idx').on(t.commissionId)],
 );

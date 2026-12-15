@@ -15,17 +15,21 @@ const link: AffiliateLink = { id: 'l1', code: 'ABC', affiliateUserId: 'aff', pro
 const approved = { userId: 'aff', status: 'APPROVED' } as AffiliateProfile;
 
 describe('calculateItems', () => {
-  it('uses the category override, else the default rate, and rounds down', () => {
+  it('uses each product’s campaign rate, rounds down, and skips products not in a campaign', () => {
     const items = calculateItems(
       [
         { productId: 'p1', productName: 'A', categoryId: 'beauty', unitPrice: 45_000, quantity: 2 },
         { productId: 'p2', productName: 'B', categoryId: 'home', unitPrice: 33_333, quantity: 1 },
+        { productId: 'p3', productName: 'C', categoryId: 'home', unitPrice: 10_000, quantity: 1 },
       ],
-      { defaultBps: 500, byCategory: { beauty: 1000 } },
+      new Map([
+        ['p1', { rateBps: 1000, campaignId: 'c1' }],
+        ['p2', { rateBps: 500, campaignId: 'c1' }],
+      ]),
     );
-    expect(items.map((i) => [i.rateBps, i.amount])).toEqual([
-      [1000, 9_000], // 10% of 900.00 THB
-      [500, 1_666], // 5% of 333.33 THB = 16.6665 -> 16.66
+    expect(items.map((i) => [i.productId, i.rateBps, i.amount, i.campaignId])).toEqual([
+      ['p1', 1000, 9_000, 'c1'], // 10% of 900.00 THB
+      ['p2', 500, 1_666, 'c1'], // 5% of 333.33 THB = 16.6665 -> 16.66
     ]);
   });
 });
@@ -53,8 +57,9 @@ describe('commission lifecycle', () => {
       orderId: 'o1',
       orderTotal: 10_000,
       buyerId: 'buyer',
+      sellerId: 'seller',
       link,
-      items: [{ productId: 'p1', productName: 'A', categoryId: 'x', baseAmount: 10_000, rateBps: 500, amount: 500 }],
+      items: [{ productId: 'p1', productName: 'A', categoryId: 'x', baseAmount: 10_000, rateBps: 500, amount: 500, campaignId: 'c1' }],
       now,
     });
 

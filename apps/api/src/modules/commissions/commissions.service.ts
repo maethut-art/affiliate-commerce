@@ -3,18 +3,18 @@ import { randomUUID } from 'node:crypto';
 import type { OrderPlacedEvent, OrderStatusChangedEvent } from '../../common/events/integration-events';
 import { ConflictError, NotFoundError } from '../../common/exceptions/domain.exception';
 import { AffiliatesService } from '../affiliates/affiliates.service';
-import { CommissionRatesRepository } from './commission-rates.repository';
+import { CampaignsService } from '../campaigns/campaigns.service';
 import { type CommissionFilter, CommissionsRepository } from './commissions.repository';
 import { applyOrderStatus, calculateItems, type CommissionDecision, createCommission, decideAttribution, reviewCommission } from './commissions.rules';
 
-/** Commission transactions: attribution from orders, admin review, affiliate summary. */
+/** Commission transactions: attribution from orders at the seller's campaign rates, admin review, affiliate summary. */
 @Injectable()
 export class CommissionsService {
   private readonly logger = new Logger(CommissionsService.name);
 
   constructor(
     private readonly commissions: CommissionsRepository,
-    private readonly rates: CommissionRatesRepository,
+    private readonly campaigns: CampaignsService,
     private readonly affiliates: AffiliatesService,
   ) {}
 
@@ -26,15 +26,21 @@ export class CommissionsService {
       if (decision.reason !== 'no_ref') this.logger.log(`Order ${e.orderId} not attributed: ${decision.reason}`);
       return;
     }
-    const items = calculateItems(e.items, await this.rates.getTable());
+    const occurredAt = new Date(e.occurredAt);
+    const items = calculateItems(e.items, await this.campaigns.ratesAt(e.items.map((i) => i.productId), occurredAt));
+    if (items.length === 0) {
+      this.logger.log(`Order ${e.orderId} not attributed: no product is in a running campaign`);
+      return;
+    }
     const commission = createCommission({
       id: randomUUID(),
       orderId: e.orderId,
       orderTotal: e.total,
       buyerId: e.buyerId,
+      sellerId: e.sellerId,
       link: decision.link,
       items,
-      now: new Date(e.occurredAt),
+      now: occurredAt,
     });
     if (await this.commissions.create(commission)) {
       this.logger.log(`Commission ${commission.amount} satang PENDING for order ${e.orderId}`);
