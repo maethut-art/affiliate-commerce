@@ -6,8 +6,9 @@ import { appConfig } from '../../config';
 import { PasswordService } from '../../modules/auth/password.service';
 import { affiliateLinks } from '../../modules/affiliates/entities/affiliate-link.entity';
 import { affiliates } from '../../modules/affiliates/entities/affiliate.entity';
+import { affiliateCampaignProducts, affiliateCampaigns } from '../../modules/campaigns/entities/campaign.entity';
 import { categories } from '../../modules/categories/entities/category.entity';
-import { commissionRates } from '../../modules/commissions/entities/commission-rate.entity';
+import { gpRates } from '../../modules/fees/entities/gp-rate.entity';
 import { products } from '../../modules/products/entities/product.entity';
 import { users } from '../../modules/users/entities/user.entity';
 import { DRIZZLE, type Database } from '../database.constants';
@@ -77,11 +78,25 @@ export class DemoSeed implements OnApplicationBootstrap {
         p(seller2.id, 'home', 'Rattan Storage Basket', 590, 30, 'Woven rattan, 35 cm.', 'rattan-basket'),
       ];
       await tx.insert(products).values(list);
-      await tx.insert(commissionRates).values([
+      // GP: the platform's fee on every sale.
+      await tx.insert(gpRates).values([
         { key: 'default', bps: 500, updatedBy: admin.id, updatedAt: now },
         { key: 'category:electronics', bps: 300, updatedBy: admin.id, updatedAt: now },
         { key: 'category:beauty', bps: 1000, updatedBy: admin.id, updatedAt: now },
       ]);
+      // Affiliate campaigns: what each shop pays affiliates per product. Sunscreen, mango and basket have none running.
+      const days = (n: number) => new Date(now.getTime() + n * 24 * 60 * 60 * 1000);
+      const campaign = (sellerId: string, name: string, startsAt: Date, endsAt: Date, rates: [number, number][]) => ({
+        row: { id: randomUUID(), sellerId, name, startsAt, endsAt, createdAt: now, updatedAt: now },
+        rates: rates.map(([i, rateBps]) => ({ productId: list[i].id, rateBps })),
+      });
+      const campaigns = [
+        campaign(seller.id, 'Year-end Sale', days(-1), days(90), [[0, 800], [1, 1000], [2, 1200]]),
+        campaign(seller.id, 'Payday Sunscreen Deal', days(10), days(17), [[3, 1500]]),
+        campaign(seller2.id, 'Handmade Week', days(-1), days(60), [[4, 1500], [5, 1000]]),
+      ];
+      await tx.insert(affiliateCampaigns).values(campaigns.map((c) => c.row));
+      await tx.insert(affiliateCampaignProducts).values(campaigns.flatMap((c) => c.rates.map((r) => ({ ...r, campaignId: c.row.id }))));
       const profile = { channelType: 'TIKTOK' as const, audienceSize: 12000, bankName: 'Kasikornbank', appliedAt: now, updatedAt: now };
       await tx.insert(affiliates).values([
         { ...profile, userId: affiliate.id, status: 'APPROVED', displayName: 'Nok Reviews', channelUrl: 'https://www.tiktok.com/@nokreviews', bankAccountNo: '1234567890', bankAccountName: 'Nok Reviews', reviewedBy: admin.id, reviewedAt: now },

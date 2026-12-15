@@ -7,7 +7,9 @@ import { SeedModule } from './database/seeds/seed.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { CommissionsModule } from './modules/commissions/commissions.module';
+import { FeesModule } from './modules/fees/fees.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProductsModule } from './modules/products/products.module';
 import { UsersModule } from './modules/users/users.module';
@@ -29,8 +31,10 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     CategoriesModule,
     ProductsModule,
+    FeesModule,
     OrdersModule,
     AffiliatesModule,
+    CampaignsModule,
     CommissionsModule,
 
     SeedModule,

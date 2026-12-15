@@ -8,6 +8,7 @@ import { type Commission, type CommissionItem, commissionItems, commissions, typ
 export interface CommissionFilter {
   status?: CommissionStatus;
   affiliateUserId?: string;
+  sellerId?: string;
 }
 export type CommissionView = Commission & { affiliateName: string };
 export interface AffiliateSummary {
@@ -76,6 +77,7 @@ export class CommissionsRepository {
     const where: SQL[] = [];
     if (filter.status) where.push(eq(commissions.status, filter.status));
     if (filter.affiliateUserId) where.push(eq(commissions.affiliateUserId, filter.affiliateUserId));
+    if (filter.sellerId) where.push(eq(commissions.sellerId, filter.sellerId));
     const rows = await this.db
       .select({ c: commissions, affiliateName: affiliates.displayName })
       .from(commissions)

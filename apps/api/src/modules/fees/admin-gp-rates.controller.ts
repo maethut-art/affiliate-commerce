@@ -3,14 +3,14 @@ import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/interfaces/auth-user.interface';
-import { CommissionRatesService } from './commission-rates.service';
+import { GpRatesService } from './gp-rates.service';
 import { SetCategoryRateDto, SetRateDto } from './dto/set-rate.dto';
 
 @ApiTags('admin')
 @Roles('ADMIN')
-@Controller('admin/commission-rates')
-export class AdminCommissionRatesController {
-  constructor(private readonly rates: CommissionRatesService) {}
+@Controller('admin/gp-rates')
+export class AdminGpRatesController {
+  constructor(private readonly rates: GpRatesService) {}
 
   @Get()
   get() {

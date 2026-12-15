@@ -12,6 +12,8 @@ export const orders = pgTable(
     sellerId: uuid('seller_id').notNull().references(() => users.id),
     status: text('status', { enum: ORDER_STATUSES }).notNull(),
     total: integer('total').notNull(),
+    /** satang: the platform's GP on this order, kept from what the seller receives */
+    gpAmount: integer('gp_amount').notNull().default(0),
     /** affiliate link code captured at checkout, if any */
     refCode: text('ref_code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -33,6 +35,8 @@ export const orderItems = pgTable(
     /** satang, snapshot at checkout */
     unitPrice: integer('unit_price').notNull(),
     quantity: integer('quantity').notNull(),
+    /** GP rate for this item's category at checkout */
+    gpBps: integer('gp_bps').notNull().default(0),
   },
   (t) => [index('order_items_order_idx').on(t.orderId)],
 );

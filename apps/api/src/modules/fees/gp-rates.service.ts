@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { NotFoundError } from '../../common/exceptions/domain.exception';
 import { assertBps } from '../../common/utils/money';
 import { CategoriesService } from '../categories/categories.service';
-import { CommissionRatesRepository } from './commission-rates.repository';
+import { GpRatesRepository } from './gp-rates.repository';
 
+/** GP (platform fee) rates: a default plus per-category overrides, set by admin. */
 @Injectable()
-export class CommissionRatesService {
+export class GpRatesService {
   constructor(
-    private readonly rates: CommissionRatesRepository,
+    private readonly rates: GpRatesRepository,
     private readonly categories: CategoriesService,
   ) {}
 

@@ -6,23 +6,31 @@ import { applyRate } from '../../common/utils/money';
 import { canEarnCommission } from '../affiliates/affiliates.rules';
 import type { AffiliateLink } from '../affiliates/entities/affiliate-link.entity';
 import type { AffiliateProfile } from '../affiliates/entities/affiliate.entity';
-import type { RateTable } from './entities/commission-rate.entity';
 import type { Commission, CommissionItem, OrderStatusMirror } from './entities/commission.entity';
 
 export type CommissionDecision = 'APPROVE' | 'REJECT';
 
-export function rateFor(table: RateTable, categoryId: string): number {
-  return table.byCategory[categoryId] ?? table.defaultBps;
-}
+/** Commission rate per product id, from the seller's campaign running when the order was placed. */
+export type CampaignRates = Map<string, { rateBps: number; campaignId: string }>;
 
+/** One commission item per order line whose product is in a running campaign; other lines earn nothing. */
 export function calculateItems(
   lines: Array<{ productId: string; productName: string; categoryId: string; unitPrice: number; quantity: number }>,
-  rates: RateTable,
+  rates: CampaignRates,
 ): CommissionItem[] {
-  return lines.map((l) => {
+  return lines.flatMap((l) => {
+    const rate = rates.get(l.productId);
+    if (!rate) return [];
     const baseAmount = l.unitPrice * l.quantity;
-    const rateBps = rateFor(rates, l.categoryId);
-    return { productId: l.productId, productName: l.productName, categoryId: l.categoryId, baseAmount, rateBps, amount: applyRate(baseAmount, rateBps) };
+    return [{
+      productId: l.productId,
+      productName: l.productName,
+      categoryId: l.categoryId,
+      baseAmount,
+      rateBps: rate.rateBps,
+      amount: applyRate(baseAmount, rate.rateBps),
+      campaignId: rate.campaignId,
+    }];
   });
 }
 
@@ -52,17 +60,19 @@ export function createCommission(params: {
   orderId: string;
   orderTotal: number;
   buyerId: string;
+  sellerId: string;
   link: AffiliateLink;
   items: CommissionItem[];
   now: Date;
 }): Commission {
-  const { id, orderId, orderTotal, buyerId, link, items, now } = params;
+  const { id, orderId, orderTotal, buyerId, sellerId, link, items, now } = params;
   return {
     id,
     orderId,
     affiliateUserId: link.affiliateUserId,
     linkId: link.id,
     buyerId,
+    sellerId,
     orderStatus: 'PAID',
     orderTotal,
     amount: items.reduce((s, i) => s + i.amount, 0),
