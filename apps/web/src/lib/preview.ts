@@ -2,12 +2,12 @@ import { createJSONStorage, type StateStorage } from 'zustand/middleware';
 
 /**
  * Journey previews. The /journey page embeds real pages in iframes with ?preview_as=<account>.
- * Inside such an iframe the app keeps login, bag and referral in memory only and signs in as that
- * demo account, so every preview can show a different user without touching the real session.
+ * Inside such an iframe the app keeps login, bag and referral in memory only, acts as that demo
+ * account and reads mock data (lib/preview-mock.ts) instead of calling the API. So every preview
+ * shows a full screen instantly, and the real session and data are never touched.
  */
 
 export const PREVIEW_PARAM = 'preview_as';
-export const DEMO_PASSWORD = 'password123';
 export const DEMO_ACCOUNTS = {
   buyer: { email: 'buyer@demo.test', label: 'Buyer' },
   seller: { email: 'seller@demo.test', label: 'Seller' },

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, PageHeader, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEMO_ACCOUNTS, PREVIEW_PARAM } from '@/lib/preview';
+import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
 import type { Product } from '@/lib/types';
 import { type CodeChanges, type Journey, type JourneyStep, JOURNEYS, SHARED_FILES, touches } from './journeys';
 
@@ -51,7 +52,8 @@ export function JourneyBoard() {
 
 
   const journey = JOURNEYS.find((j) => j.id === journeyId)!;
-  const productId = products.data?.[0]?.id;
+  /** “Open page” goes to the real app, so it needs a real product; previews use mock data. */
+  const realProductId = products.data?.[0]?.id;
   const data = changes.data ?? null;
   const changedIn = (step: JourneyStep) => (data?.files ?? []).filter((f) => touches(f.path, step.files));
 
@@ -59,7 +61,7 @@ export function JourneyBoard() {
     <>
       <PageHeader
         title="Platform journeys"
-        description="The real pages, live, each shown as the account that uses it. Save a file and the previews update — steps whose code you’re editing light up."
+        description="The real pages, live, each shown as the account that uses it, filled with example data. Save a file and the previews update — steps whose code you’re editing light up."
         actions={<Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>Reload previews</Button>}
       />
 
@@ -99,7 +101,8 @@ export function JourneyBoard() {
             key={`${journey.id}-${i}`}
             n={i + 1}
             step={step}
-            src={step.path.includes('{productId}') ? (productId ? step.path.replace('{productId}', productId) : null) : step.path}
+            src={step.path.replace('{productId}', MOCK_PRODUCT_ID)}
+            openHref={step.path.includes('{productId}') ? (realProductId ? step.path.replace('{productId}', realProductId) : null) : step.path}
             changed={changedIn(step)}
             now={data?.now ?? 0}
             frameKey={String(reloadKey)}
@@ -180,8 +183,8 @@ function LiveChanges({ changes, loading }: { changes: CodeChanges | null; loadin
   );
 }
 
-function StepCard({ n, step, src, changed, now, frameKey }: {
-  n: number; step: JourneyStep; src: string | null; changed: CodeChanges['files']; now: number; frameKey: string;
+function StepCard({ n, step, src, openHref, changed, now, frameKey }: {
+  n: number; step: JourneyStep; src: string; openHref: string | null; changed: CodeChanges['files']; now: number; frameKey: string;
 }) {
   const latest = changed.reduce<number | null>((m, f) => (f.modifiedAt !== null && (m === null || f.modifiedAt > m) ? f.modifiedAt : m), null);
   const hot = latest !== null && now - latest < 60_000;
@@ -209,26 +212,14 @@ function StepCard({ n, step, src, changed, now, frameKey }: {
         )}
       </Card>
       <div>
-        {!src ? (
-          <PreviewMessage>No products yet, so there’s nothing to show for this step.</PreviewMessage>
-        ) : (
-          <LivePreview key={frameKey} src={previewSrc(src, step)} title={step.title} />
-        )}
-        {src && (
+        <LivePreview key={frameKey} src={previewSrc(src, step)} title={step.title} />
+        {openHref && (
           <div className="mt-2 text-right">
-            <Link href={src} className="text-sm font-semibold text-brand hover:underline">Open page →</Link>
+            <Link href={openHref} className="text-sm font-semibold text-brand hover:underline">Open page →</Link>
           </div>
         )}
       </div>
     </li>
-  );
-}
-
-function PreviewMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex aspect-[16/10] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-line-strong bg-white/60 p-6 text-center text-ink-2">
-      {children}
-    </div>
   );
 }
 
