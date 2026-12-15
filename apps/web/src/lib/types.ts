@@ -7,6 +7,8 @@ export interface Category { id: string; name: string }
 export interface Product {
   id: string; sellerId: string; categoryId: string; name: string; description: string;
   price: number; stock: number; imageUrl: string | null; active: boolean; createdAt: string;
+  /** The shop's name; included in product lists. */
+  sellerName?: string;
 }
 
 export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';

@@ -267,18 +267,24 @@ function Dashboard({ profile }: { profile: AffiliateProfile }) {
   );
 }
 
+/** How many search results to show at once in the link box (a chosen shop shows all its products). */
+const SHOWN = 8;
+
 function NewLink() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const q = useDeferredValue(search.trim());
+  // A shop the affiliate chose to browse; the search then looks only inside it.
+  const [shop, setShop] = useState<{ id: string; name: string } | null>(null);
   const [made, setMade] = useState<{ productId: string; url: string } | null>(null);
+  const params = new URLSearchParams({ ...(q && { q }), ...(shop && { sellerId: shop.id }) }).toString();
   const results = useQuery({
-    queryKey: ['products', '', q],
-    queryFn: () => api<Product[]>(`/products?q=${encodeURIComponent(q)}`),
-    enabled: q.length > 0,
+    queryKey: ['products', 'search', params],
+    queryFn: () => api<Product[]>(`/products?${params}`),
+    enabled: params.length > 0,
   });
   const offers = useOffers();
-  const everything = useQuery({ queryKey: ['products', '', ''], queryFn: () => api<Product[]>('/products?'), enabled: q.length === 0 });
+  const everything = useQuery({ queryKey: ['products', '', ''], queryFn: () => api<Product[]>('/products?'), enabled: !params });
   const byId = new Map((everything.data ?? []).map((p) => [p.id, p]));
   const top = (offers.data ?? []).flatMap((o) => byId.get(o.productId) ?? []).slice(0, 6);
   const offerFor = new Map((offers.data ?? []).map((o) => [o.productId, o]));
@@ -292,6 +298,21 @@ function NewLink() {
     },
   });
 
+  // Products that pay a commission first, highest rate first; the rest keep their order.
+  const found = [...(results.data ?? [])].sort((a, b) => (offerFor.get(b.id)?.rateBps ?? 0) - (offerFor.get(a.id)?.rateBps ?? 0));
+  // Shops whose name matches the search, with how many of their products were found.
+  const shops = shop || !q ? [] : [...found.reduce((m, p) => {
+    if (p.sellerName?.toLowerCase().includes(q.toLowerCase())) {
+      const s = m.get(p.sellerId) ?? { id: p.sellerId, name: p.sellerName, count: 0 };
+      m.set(p.sellerId, { ...s, count: s.count + 1 });
+    }
+    return m;
+  }, new Map<string, { id: string; name: string; count: number }>()).values()];
+  const openShop = (id: string, name: string) => {
+    setShop({ id, name });
+    setSearch('');
+  };
+
   const row = (p: Product) => {
     const offer = offerFor.get(p.id);
     return (
@@ -299,6 +320,11 @@ function NewLink() {
         <ProductImage product={p} className="size-12 rounded-xl" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{p.name}</div>
+          {p.sellerName && (
+            shop?.id === p.sellerId
+              ? <div className="truncate text-xs text-ink-3">🏪 {p.sellerName}</div>
+              : <button type="button" onClick={() => openShop(p.sellerId, p.sellerName!)} className="max-w-full truncate text-left text-xs font-semibold text-brand hover:underline" title="See all products from this shop">🏪 {p.sellerName}</button>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
             {money(p.price)}
             {offer ? <Badge tone="olive">Earn {pct(offer.rateBps)}</Badge> : <Badge>No commission now</Badge>}
@@ -315,13 +341,50 @@ function NewLink() {
   return (
     <Card className="bg-sun-soft ring-1 ring-sun/40">
       <h2 className="font-display text-2xl font-bold">Create a new link ✦</h2>
-      <p className="mt-1 text-sm text-ink-2">Search a product — we’ll make your link and copy it for you. You earn the commission its shop has set while their campaign runs.</p>
-      <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Try “mango” or “earbuds”" className="mt-4 max-w-md" aria-label="Search products" />
-      {q ? (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {results.isPending ? <li><Loading /></li> : (results.data ?? []).slice(0, 6).map((p) => row(p))}
-          {results.data?.length === 0 && <li className="text-sm text-ink-3">No products match.</li>}
-        </ul>
+      <p className="mt-1 text-sm text-ink-2">Search a product or a shop — we’ll make your link and copy it for you. You earn the commission its shop has set while their campaign runs.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {shop && (
+          <span className="inline-flex items-center gap-2 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-sm font-semibold text-white">
+            🏪 {shop.name}
+            <button type="button" onClick={() => setShop(null)} aria-label={`Stop browsing ${shop.name}`} className="flex size-6 items-center justify-center rounded-full bg-white/15 hover:bg-white/30">✕</button>
+          </span>
+        )}
+        <Input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={shop ? `Search in ${shop.name}` : 'Try “mango”, “earbuds” or a shop like “Chiang Mai”'}
+          className="max-w-md flex-1"
+          aria-label={shop ? `Search products in ${shop.name}` : 'Search products or shops'}
+        />
+      </div>
+
+      {shops.length > 0 && (
+        <div className="mt-4">
+          <h3 className="text-xs font-semibold tracking-wide text-ink-3 uppercase">Shops</h3>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {shops.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => openShop(s.id, s.name)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-[1.5px] ring-line ring-inset hover:bg-peach">
+                  🏪 {s.name} <span className="font-normal text-ink-3">· {s.count} product{s.count === 1 ? '' : 's'} →</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {params ? (
+        <>
+          {(shop || shops.length > 0) && found.length > 0 && <h3 className="mt-5 text-xs font-semibold tracking-wide text-ink-3 uppercase">Products</h3>}
+          <ul className="mt-2 grid gap-3 sm:grid-cols-2">
+            {results.isPending ? <li><Loading /></li> : found.slice(0, shop ? undefined : SHOWN).map((p) => row(p))}
+            {results.data?.length === 0 && <li className="text-sm text-ink-3">{shop ? `No products in ${shop.name} match.` : 'No products or shops match.'}</li>}
+          </ul>
+          {!shop && found.length > SHOWN && (
+            <p className="mt-3 text-sm text-ink-3">Showing {SHOWN} of {found.length} — pick a shop or type more to narrow it down.</p>
+          )}
+        </>
       ) : top.length > 0 && (
         <>
           <h3 className="mt-5 text-xs font-semibold tracking-wide text-ink-3 uppercase">Top commissions right now</h3>
