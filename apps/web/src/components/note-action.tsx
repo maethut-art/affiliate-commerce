@@ -24,8 +24,8 @@ export function NoteAction({ label, title, description, placeholder = 'Reason (r
           }}
         >
           {description && <p className="text-ink-2">{description}</p>}
-          <Field label="Reason" hint="The person will see this.">
-            <Textarea autoFocus rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} />
+          <Field label="Reason" hint={`The person will see this. ${note.length} / 500`}>
+            <Textarea autoFocus rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder={placeholder} />
           </Field>
           <div className="flex gap-3">
             <Button type="button" variant="secondary" size="lg" onClick={() => setOpen(false)}>Go back</Button>

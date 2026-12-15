@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { ForbiddenError, NotFoundError, RuleViolation } from '../../common/exceptions/domain.exception';
+import { ConflictError, ForbiddenError, NotFoundError, RuleViolation } from '../../common/exceptions/domain.exception';
 import { assertSatang } from '../../common/utils/money';
 import { CategoriesService } from '../categories/categories.service';
 import type { Product, ProductDraft } from './entities/product.entity';
+import { MAX_PRICE_SATANG, MAX_STOCK } from './products.constants';
 import { type ProductFilter, ProductsRepository } from './products.repository';
 
 @Injectable()
@@ -28,8 +29,8 @@ export class ProductsService {
   }
 
   async create(sellerId: string, draft: ProductDraft): Promise<Product> {
-    await this.validate(draft);
-    const product: Product = { ...draft, id: randomUUID(), sellerId, createdAt: new Date() };
+    const product: Product = { ...draft, name: draft.name.trim(), id: randomUUID(), sellerId, createdAt: new Date() };
+    await this.validate(product);
     await this.products.create(product);
     return product;
   }
@@ -39,19 +40,25 @@ export class ProductsService {
     if (!current) throw new NotFoundError('Product not found');
     if (current.sellerId !== sellerId) throw new ForbiddenError('You do not own this product', 'not_owner');
     const next: Product = { ...current, ...stripUndefined(patch) };
+    next.name = next.name.trim();
     await this.validate(next);
     await this.products.update(next);
     return next;
   }
 
-  private async validate(draft: ProductDraft) {
-    if (!draft.name.trim()) throw new RuleViolation('Product name is required', 'invalid_name');
-    assertSatang(draft.price, 'price');
-    if (draft.price === 0) throw new RuleViolation('price must be greater than 0', 'invalid_amount');
-    if (!Number.isSafeInteger(draft.stock) || draft.stock < 0) {
-      throw new RuleViolation('stock must be a non-negative integer', 'invalid_stock');
+  private async validate(p: Product) {
+    if (!p.name) throw new RuleViolation('Product name is required', 'invalid_name');
+    assertSatang(p.price, 'price');
+    if (p.price === 0) throw new RuleViolation('price must be greater than 0', 'invalid_amount');
+    if (p.price > MAX_PRICE_SATANG) throw new RuleViolation(`price must be at most ${MAX_PRICE_SATANG / 100} THB`, 'invalid_amount');
+    if (!Number.isSafeInteger(p.stock) || p.stock < 0 || p.stock > MAX_STOCK) {
+      throw new RuleViolation(`stock must be a whole number from 0 to ${MAX_STOCK}`, 'invalid_stock');
     }
-    if (!(await this.categories.exists(draft.categoryId))) throw new RuleViolation('Unknown category', 'invalid_category');
+    if (!(await this.categories.exists(p.categoryId))) throw new RuleViolation('Unknown category', 'invalid_category');
+    const sameName = await this.products.findBySellerAndName(p.sellerId, p.name);
+    if (sameName && sameName.id !== p.id) {
+      throw new ConflictError('You already have a product with this name', 'product_name_taken');
+    }
   }
 }
 

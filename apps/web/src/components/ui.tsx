@@ -61,18 +61,23 @@ export function SectionTitle({ children, actions }: { children: ReactNode; actio
 }
 
 // ---------- forms ----------
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+/** Label + control + hint. With `error`, the control turns red and the message replaces the hint. */
+export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: ReactNode }) {
   return (
-    <label className="block">
+    <label className="group/field block" data-invalid={error ? '' : undefined}>
       <span className="mb-1.5 block text-[13px] font-semibold text-ink-2">{label}</span>
       {children}
-      {hint && <span className="mt-1.5 block text-xs text-ink-3">{hint}</span>}
+      {error ? (
+        <span className="mt-1.5 block text-xs font-semibold text-danger" aria-live="polite">{error}</span>
+      ) : (
+        hint && <span className="mt-1.5 block text-xs text-ink-3">{hint}</span>
+      )}
     </label>
   );
 }
 
 const inputCls =
-  'w-full rounded-2xl border-[1.5px] border-line-strong bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink-3/80 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none disabled:bg-peach';
+  'w-full rounded-2xl border-[1.5px] border-line-strong bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink-3/80 focus:border-brand focus:ring-4 focus:ring-brand/15 focus:outline-none disabled:bg-peach group-data-invalid/field:border-danger group-data-invalid/field:bg-danger-soft/40 group-data-invalid/field:focus:ring-danger/15';
 export const Input = (props: InputHTMLAttributes<HTMLInputElement>) => <input {...props} className={cx(inputCls, props.className)} />;
 export const Select = (props: SelectHTMLAttributes<HTMLSelectElement>) => <select {...props} className={cx(inputCls, props.className)} />;
 export const Textarea = (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...props} className={cx(inputCls, props.className)} />;

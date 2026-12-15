@@ -9,7 +9,8 @@ import { api } from '@/lib/api';
 import { affiliateUrl, date, money } from '@/lib/format';
 import { previewOpen } from '@/lib/preview';
 import { useCategoryNames, useMyAffiliate } from '@/lib/queries';
-import { type AffiliateLink, type AffiliateProfile, type AffiliateSummary, CHANNEL_TYPES, type Commission, type CommissionStatus, type Payout, type Product } from '@/lib/types';
+import { type AffiliateLink, type AffiliateProfile, type AffiliateSummary, CHANNEL_TYPES, type ChannelType, type Commission, type CommissionStatus, type Payout, type Product } from '@/lib/types';
+import { digitsOnly, firstError, isBlank, isHttpUrl, isWholeNumber, useFormValidation } from '@/lib/validation';
 
 export function AffiliateHome() {
   const me = useMyAffiliate();
@@ -90,10 +91,42 @@ function Join() {
 
 const channelLabel = (c: string) => c.charAt(0) + c.slice(1).toLowerCase();
 
+type ApplyFields = {
+  displayName: string; channelType: ChannelType; channelUrl: string; audienceSize: string;
+  bankName: string; bankAccountNo: string; bankAccountName: string;
+};
+
+/** e.g. textLength(v, 'Display name', 2, 80) → "Enter display name" / "Display name must be at least 2 characters". */
+const textLength = (v: string, label: string, min: number, max: number) =>
+  firstError(
+    isBlank(v) && `Enter ${label.toLowerCase()}`,
+    v.trim().length < min && `${label} must be at least ${min} characters`,
+    v.trim().length > max && `${label} must be ${max} characters or fewer`,
+  );
+
+const validateChannel = (f: ApplyFields) => ({
+  displayName: textLength(f.displayName, 'Display name', 2, 80),
+  channelUrl: firstError(
+    isBlank(f.channelUrl) && 'Enter your channel link',
+    !isHttpUrl(f.channelUrl) && 'Enter a full link starting with https://',
+    f.channelUrl.trim().length > 300 && 'Link must be 300 characters or fewer',
+  ),
+  audienceSize: firstError(!isBlank(f.audienceSize) && !isWholeNumber(f.audienceSize) && 'Followers must be a whole number, e.g. 12000'),
+});
+
+const validateBank = (f: ApplyFields) => ({
+  bankName: textLength(f.bankName, 'Bank name', 2, 80),
+  bankAccountNo: firstError(
+    isBlank(f.bankAccountNo) && 'Enter your account number',
+    !/^\d{10,15}$/.test(digitsOnly(f.bankAccountNo)) && 'Account number must be 10–15 digits',
+  ),
+  bankAccountName: textLength(f.bankAccountName, 'Account name', 2, 120),
+});
+
 function ApplyForm({ initial }: { initial?: AffiliateProfile }) {
   const qc = useQueryClient();
   const [step, setStep] = useState<1 | 2>(1);
-  const [f, setF] = useState({
+  const [f, setF] = useState<ApplyFields>({
     displayName: initial?.displayName ?? '',
     channelType: initial?.channelType ?? 'TIKTOK',
     channelUrl: initial?.channelUrl ?? '',
@@ -103,8 +136,22 @@ function ApplyForm({ initial }: { initial?: AffiliateProfile }) {
     bankAccountName: initial?.bankAccountName ?? '',
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const channel = useFormValidation(f, validateChannel);
+  const bank = useFormValidation(f, validateBank, { bank_account_taken: 'bankAccountNo', invalid_bank_account: 'bankAccountNo' });
   const apply = useMutation({
-    mutationFn: () => api('/affiliate/me/apply', { body: { ...f, audienceSize: f.audienceSize ? Number(f.audienceSize) : undefined } }),
+    onError: bank.onServerError,
+    mutationFn: () =>
+      api('/affiliate/me/apply', {
+        body: {
+          displayName: f.displayName.trim(),
+          channelType: f.channelType,
+          channelUrl: f.channelUrl.trim(),
+          audienceSize: isBlank(f.audienceSize) ? undefined : Number(f.audienceSize),
+          bankName: f.bankName.trim(),
+          bankAccountNo: digitsOnly(f.bankAccountNo),
+          bankAccountName: f.bankAccountName.trim(),
+        },
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['affiliate', 'me'] }),
   });
 
@@ -122,24 +169,24 @@ function ApplyForm({ initial }: { initial?: AffiliateProfile }) {
       </ol>
 
       {step === 1 ? (
-        <form className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setStep(2); }}>
-          <Field label="Display name"><Input required minLength={2} value={f.displayName} onChange={set('displayName')} placeholder="e.g. Nok Reviews" /></Field>
+        <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (channel.check(e)) setStep(2); }}>
+          <Field label="Display name" error={channel.errors.displayName}><Input name="displayName" required maxLength={80} value={f.displayName} onChange={set('displayName')} placeholder="e.g. Nok Reviews" /></Field>
           <Field label="Main channel">
             <Select value={f.channelType} onChange={set('channelType')}>
               {CHANNEL_TYPES.map((c) => <option key={c} value={c}>{channelLabel(c)}</option>)}
             </Select>
           </Field>
-          <Field label="Channel link"><Input required type="url" placeholder="https://" value={f.channelUrl} onChange={set('channelUrl')} /></Field>
-          <Field label="Followers (optional)"><Input type="number" min={0} value={f.audienceSize} onChange={set('audienceSize')} /></Field>
+          <Field label="Channel link" error={channel.errors.channelUrl}><Input name="channelUrl" required type="url" maxLength={300} placeholder="https://" value={f.channelUrl} onChange={set('channelUrl')} /></Field>
+          <Field label="Followers (optional)" error={channel.errors.audienceSize}><Input name="audienceSize" inputMode="numeric" value={f.audienceSize} onChange={set('audienceSize')} /></Field>
           <div className="sm:col-span-2"><Button type="submit" size="lg">Next: payout bank →</Button></div>
         </form>
       ) : (
-        <form className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); apply.mutate(); }}>
-          <Field label="Bank"><Input required value={f.bankName} onChange={set('bankName')} placeholder="e.g. Kasikornbank" /></Field>
-          <Field label="Account number" hint="10–15 digits, no dashes"><Input required pattern="\d{10,15}" inputMode="numeric" value={f.bankAccountNo} onChange={set('bankAccountNo')} /></Field>
-          <div className="sm:col-span-2"><Field label="Account name"><Input required value={f.bankAccountName} onChange={set('bankAccountName')} /></Field></div>
+        <form noValidate className="grid gap-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (bank.check(e)) apply.mutate(); }}>
+          <Field label="Bank" error={bank.errors.bankName}><Input name="bankName" required maxLength={80} value={f.bankName} onChange={set('bankName')} placeholder="e.g. Kasikornbank" /></Field>
+          <Field label="Account number" error={bank.errors.bankAccountNo} hint="10–15 digits"><Input name="bankAccountNo" required inputMode="numeric" value={f.bankAccountNo} onChange={set('bankAccountNo')} /></Field>
+          <div className="sm:col-span-2"><Field label="Account name" error={bank.errors.bankAccountName}><Input name="bankAccountName" required maxLength={120} value={f.bankAccountName} onChange={set('bankAccountName')} /></Field></div>
           <div className="space-y-3 sm:col-span-2">
-            <ErrorText error={apply.error} />
+            <ErrorText error={bank.formError(apply.error)} />
             <div className="flex gap-3">
               <Button type="button" variant="secondary" size="lg" onClick={() => setStep(1)}>← Back</Button>
               <Button type="submit" size="lg" disabled={apply.isPending}>{apply.isPending ? 'Sending…' : 'Send application'}</Button>

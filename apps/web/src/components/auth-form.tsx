@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import type { AuthResult, Role } from '@/lib/types';
+import { firstError, isBlank, isEmail, passwordSimilarityProblem, useFormValidation } from '@/lib/validation';
 import { useAuth } from '@/stores/auth';
 import { Button, ErrorText, Field, Input, cx } from './ui';
 
@@ -19,18 +20,43 @@ const ROLES = [
 /** Only same-site paths are allowed as a post-login destination. */
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') ? next : null);
 
+type AuthFields = { email: string; password: string; confirm: string; name: string; role: Role };
+
+const validateLogin = (f: AuthFields) => ({
+  email: firstError(isBlank(f.email) && 'Enter your email', !isEmail(f.email) && 'Enter a valid email address'),
+  password: firstError(f.password === '' && 'Enter your password'),
+});
+
+const validateRegister = (f: AuthFields) => ({
+  name: firstError(isBlank(f.name) && 'Enter your name', f.name.trim().length > 100 && 'Name must be 100 characters or fewer'),
+  ...validateLogin(f),
+  password: firstError(
+    f.password === '' && 'Choose a password',
+    f.password.length < 8 && 'Password must be at least 8 characters',
+    f.password.length > 100 && 'Password must be 100 characters or fewer',
+    passwordSimilarityProblem(f.password, f.email, f.name),
+  ),
+  confirm: firstError(f.confirm === '' && 'Type your password again', f.confirm !== f.password && 'Passwords do not match'),
+});
+
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const router = useRouter();
   const next = safeNext(useSearchParams().get('next'));
   const qc = useQueryClient();
   const setAuth = useAuth((s) => s.setAuth);
-  const [form, setForm] = useState({ email: '', password: '', name: '', role: 'BUYER' as Role });
+  const [form, setForm] = useState<AuthFields>({ email: '', password: '', confirm: '', name: '', role: 'BUYER' });
   const [showPw, setShowPw] = useState(false);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
   const withNext = (path: string) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
+  const v = useFormValidation(form, mode === 'login' ? validateLogin : validateRegister, {
+    email_taken: 'email',
+    password_too_similar: 'password',
+  });
+
   const submit = useMutation({
     mutationFn: (body: object) => api<AuthResult>(`/auth/${mode}`, { body }),
+    onError: v.onServerError,
     onSuccess: (r) => {
       qc.clear();
       setAuth(r.accessToken, r.user);
@@ -60,10 +86,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         </p>
 
         <form
+          noValidate
           className="mt-7 space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            submit.mutate(mode === 'login' ? { email: form.email, password: form.password } : form);
+            if (!v.check(e)) return;
+            const { email, password, name, role } = form;
+            submit.mutate(mode === 'login' ? { email: email.trim(), password } : { email: email.trim(), password, name: name.trim(), role });
           }}
         >
           {mode === 'register' && (
@@ -88,16 +117,18 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                   </button>
                 ))}
               </div>
-              <Field label="Your name"><Input required value={form.name} onChange={set('name')} autoComplete="name" /></Field>
+              <Field label="Your name" error={v.errors.name}><Input name="name" required maxLength={100} value={form.name} onChange={set('name')} autoComplete="name" /></Field>
             </>
           )}
-          <Field label="Email"><Input type="email" required value={form.email} onChange={set('email')} autoComplete="email" placeholder="you@example.com" /></Field>
-          <Field label="Password" hint={mode === 'register' ? 'At least 8 characters' : undefined}>
+          <Field label="Email" error={v.errors.email}><Input name="email" type="email" required value={form.email} onChange={set('email')} autoComplete="email" placeholder="you@example.com" /></Field>
+          <Field label="Password" error={v.errors.password} hint={mode === 'register' ? 'At least 8 characters, and not your name or email' : undefined}>
             <div className="relative">
               <Input
+                name="password"
                 type={showPw ? 'text' : 'password'}
                 required
                 minLength={mode === 'register' ? 8 : undefined}
+                maxLength={100}
                 value={form.password}
                 onChange={set('password')}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
@@ -112,7 +143,12 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
               </button>
             </div>
           </Field>
-          <ErrorText error={submit.error} />
+          {mode === 'register' && (
+            <Field label="Confirm password" error={v.errors.confirm}>
+              <Input name="confirm" type={showPw ? 'text' : 'password'} required value={form.confirm} onChange={set('confirm')} autoComplete="new-password" />
+            </Field>
+          )}
+          <ErrorText error={v.formError(submit.error)} />
           <Button type="submit" size="lg" className="w-full" disabled={submit.isPending}>
             {submit.isPending ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
           </Button>
