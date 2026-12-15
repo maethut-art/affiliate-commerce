@@ -12,6 +12,7 @@ import { CommissionsModule } from './modules/commissions/commissions.module';
 import { FeesModule } from './modules/fees/fees.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ProductsModule } from './modules/products/products.module';
+import { ShopsModule } from './modules/shops/shops.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module';
     AffiliatesModule,
     CampaignsModule,
     CommissionsModule,
+    ShopsModule,
 
     SeedModule,
   ],

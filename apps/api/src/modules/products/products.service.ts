@@ -24,6 +24,13 @@ export class ProductsService {
     return product;
   }
 
+  /** A product on sale with its shop's name, for the product page. */
+  async getForShopper(id: string) {
+    const product = await this.products.findWithSeller(id);
+    if (!product || !product.active) throw new NotFoundError('Product not found');
+    return product;
+  }
+
   findManyByIds(ids: string[]) {
     return this.products.findManyByIds(ids);
   }

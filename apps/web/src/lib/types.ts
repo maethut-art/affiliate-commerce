@@ -7,9 +7,29 @@ export interface Category { id: string; name: string }
 export interface Product {
   id: string; sellerId: string; categoryId: string; name: string; description: string;
   price: number; stock: number; imageUrl: string | null; active: boolean; createdAt: string;
-  /** The shop's name; included in product lists. */
+  /** The shop's name; included in product lists and on the product page. */
   sellerName?: string;
+  /** Units sold in orders that weren't cancelled; included on shop pages. */
+  sold?: number;
 }
+
+/** A shop's public page. */
+export interface ShopProfile {
+  shop: { id: string; name: string; joinedAt: string };
+  stats: { products: number; sold: number };
+  products: Product[];
+}
+/** A shop's orders and money (cancelled orders left out), for admins. */
+export interface ShopMoney {
+  orders: Record<OrderStatus, number>; sales: number; platformFees: number; affiliateCommission: number;
+}
+/** What admins see on a shop page: the email, hidden products, orders and money. */
+export interface AdminShopProfile {
+  shop: { id: string; name: string; email: string; joinedAt: string };
+  stats: ShopMoney & { products: number; liveProducts: number; sold: number; sellerReceives: number };
+  products: Product[];
+}
+export type ShopListItem = ShopMoney & { id: string; name: string; email: string; joinedAt: string; products: number; liveProducts: number; sold: number; sellerReceives: number };
 
 export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';
 export interface OrderItem { id: string; productId: string; categoryId: string; name: string; unitPrice: number; quantity: number; gpBps: number }

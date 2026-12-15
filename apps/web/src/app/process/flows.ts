@@ -57,7 +57,7 @@ export const FLOWS: Flow[] = [
         actor: 'buyer',
         title: 'Find a product',
         action: 'Searches by name or picks a category on the home page, then opens a product.',
-        result: 'The product page shows the photo, price, how many are in stock, and Add to bag.',
+        result: 'The product page shows the photo, price, how many are in stock, and Add to bag. “Sold by … · Visit shop” opens the seller’s shop page with everything they sell and how many of each have sold.',
         path: '/',
         state: { Stock: '80' },
       },

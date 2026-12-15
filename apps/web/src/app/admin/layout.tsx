@@ -4,6 +4,7 @@ import { SubNav } from '@/components/sub-nav';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', exact: true },
+  { href: '/admin/shops', label: 'Shops' },
   { href: '/admin/affiliates', label: 'Affiliates' },
   { href: '/admin/commissions', label: 'Commissions' },
   { href: '/admin/payouts', label: 'Payouts' },
