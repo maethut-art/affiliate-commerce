@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
 import { LivePreview, previewSrc } from '@/components/live-preview';
-import { Badge, Button, ButtonLink, Card, CheckIcon, PageHeader, cx } from '@/components/ui';
+import { Badge, ButtonLink, Card, CheckIcon, PageHeader, cx } from '@/components/ui';
 import { api } from '@/lib/api';
 import { DEMO_ACCOUNTS } from '@/lib/preview';
 import { MOCK_PRODUCT_ID } from '@/lib/preview-mock';
@@ -29,7 +29,6 @@ const shortPath = (p: string) => p.replace(/^apps\/(web|api)\/src\//, '$1/');
 
 export function JourneyBoard() {
   const [journeyId, setJourneyId] = useState<Journey['id']>('shopper');
-  const [reloadKey, setReloadKey] = useState(0);
 
   const products = useQuery({ queryKey: ['products', '', ''], queryFn: () => api<Product[]>('/products?') });
   const changes = useQuery({
@@ -54,12 +53,7 @@ export function JourneyBoard() {
       <PageHeader
         title="Platform journeys"
         description="The real pages, live, each shown as the account that uses it, filled with example data. Save a file and the previews update — steps whose code you’re editing light up."
-        actions={
-          <div className="flex gap-2">
-            <ButtonLink href="/process" variant="secondary">All roles in one flow →</ButtonLink>
-            <Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>Reload previews</Button>
-          </div>
-        }
+        actions={<ButtonLink href="/process" variant="secondary">All roles in one flow →</ButtonLink>}
       />
 
 
@@ -114,7 +108,6 @@ export function JourneyBoard() {
             openHref={step.path.includes('{productId}') ? (realProductId ? step.path.replace('{productId}', realProductId) : null) : step.path}
             changed={changedIn(step)}
             now={data?.now ?? 0}
-            frameKey={String(reloadKey)}
           />
         ))}
       </ol>
@@ -122,8 +115,8 @@ export function JourneyBoard() {
   );
 }
 
-function StepCard({ n, step, src, openHref, changed, now, frameKey }: {
-  n: number; step: JourneyStep; src: string; openHref: string | null; changed: CodeChanges['files']; now: number; frameKey: string;
+function StepCard({ n, step, src, openHref, changed, now }: {
+  n: number; step: JourneyStep; src: string; openHref: string | null; changed: CodeChanges['files']; now: number;
 }) {
   const latest = changed.reduce<number | null>((m, f) => (f.modifiedAt !== null && (m === null || f.modifiedAt > m) ? f.modifiedAt : m), null);
   const hot = latest !== null && now - latest < 60_000;
@@ -166,7 +159,7 @@ function StepCard({ n, step, src, openHref, changed, now, frameKey }: {
         )}
       </Card>
       <div>
-        <LivePreview key={frameKey} src={previewSrc(src, step.as)} title={step.title} />
+        <LivePreview src={previewSrc(src, step.as)} title={step.title} />
         {openHref && (
           <div className="mt-2 text-right">
             <Link href={openHref} className="text-sm font-semibold text-brand hover:underline">Open page →</Link>
