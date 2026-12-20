@@ -32,10 +32,10 @@ export function Nav() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-8 px-5 md:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="affiliate.commerce home">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-brand font-display text-xl font-extrabold text-white">a</span>
+        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="shop-shap home">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-brand font-display text-xl font-extrabold text-white">s</span>
           <span className="hidden font-display text-xl font-bold sm:inline">
-            affiliate<span className="text-brand">.commerce</span>
+            shop<span className="text-brand">-shap</span>
           </span>
         </Link>
         <nav className="flex flex-1 items-center gap-1 overflow-x-auto">

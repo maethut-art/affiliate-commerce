@@ -11,7 +11,7 @@ const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin']
 const bricolage = Bricolage_Grotesque({ variable: '--font-bricolage', subsets: ['latin'], weight: ['600', '700', '800'] });
 
 export const metadata: Metadata = {
-  title: 'affiliate.commerce · Little finds, big joy',
+  title: 'shop-shap · Little finds, big joy',
   description: 'Shop small local sellers, sell your own products, or earn by sharing links.',
 };
 

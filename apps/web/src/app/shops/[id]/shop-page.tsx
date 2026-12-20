@@ -50,7 +50,7 @@ export function ShopPage() {
         </span>
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-4xl font-extrabold tracking-tight md:text-5xl">{shop.name}</h1>
-          <p className="mt-1 text-ink-2">On affiliate.commerce since {joined(shop.joinedAt)}{isOwner && ' · this is how shoppers see your shop'}</p>
+          <p className="mt-1 text-ink-2">On shop-shap since {joined(shop.joinedAt)}{isOwner && ' · this is how shoppers see your shop'}</p>
         </div>
         <div className="flex gap-3">
           <Figure value={stats.products} label={admin ? 'products on sale' : 'products'} />

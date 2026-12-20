@@ -6,7 +6,7 @@ export function Footer() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-5 py-12 md:px-8">
         <div>
           <div className="font-display text-2xl font-bold">
-            affiliate<span className="text-sun">.commerce</span>
+            shop<span className="text-sun">-shap</span>
           </div>
           <p className="mt-1 text-sm text-line-strong">Little finds from local makers.</p>
         </div>
