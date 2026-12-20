@@ -262,3 +262,13 @@ it('shows a shop profile with its products and units sold, and more to admins', 
   // Only sellers have shops
   expect((await call('GET', `/shops/${(await call('GET', '/auth/me', buyer)).body.id}`)).status).toBe(404);
 });
+
+it('finds shops by name for the shopper search, without private details', async () => {
+  const found = (await call('GET', '/shops?q=chiang')).body;
+  expect(found).toEqual([{ id: expect.any(String), name: 'Chiang Mai Craft', joinedAt: expect.any(String), products: 4, sold: expect.any(Number) }]);
+  expect((await call('GET', '/shops?q=SHOP')).body.map((s: any) => s.name)).toEqual(['Siam Goods Shop']);
+  // Buyers and admins are not shops; an empty search and wildcards find nothing
+  expect((await call('GET', '/shops?q=admin')).body).toEqual([]);
+  expect((await call('GET', '/shops?q=')).body).toEqual([]);
+  expect((await call('GET', '/shops?q=%25')).body).toEqual([]);
+});

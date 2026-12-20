@@ -3,6 +3,9 @@ import { NotFoundError } from '../../common/exceptions/domain.exception';
 import { ORDER_STATUSES, type OrderStatus } from '../orders/entities/order.entity';
 import { type Shop, type ShopStats, ShopsRepository } from './shops.repository';
 
+/** At most this many shops come back from a search. */
+const SEARCH_LIMIT = 6;
+
 const emptyOrders = () => Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as Record<OrderStatus, number>;
 
 /** Shop profiles: a seller's public page, and the extra figures admins see. */
@@ -19,6 +22,17 @@ export class ShopsService {
       stats: { products: products.length, sold: products.reduce((s, p) => s + p.sold, 0) },
       products: products.map((p) => ({ ...p, sellerName: shop.name })),
     };
+  }
+
+  /** Shops whose name matches a shopper's search, with products on sale and units sold. No email. */
+  async search(q: string) {
+    const term = q.trim();
+    if (!term) return [];
+    const [shops, counts] = await Promise.all([this.shops.searchShops(term, SEARCH_LIMIT), this.shops.productCounts()]);
+    return shops.map((s) => {
+      const c = counts.get(s.id);
+      return { id: s.id, name: s.name, joinedAt: s.joinedAt, products: c?.liveProducts ?? 0, sold: c?.sold ?? 0 };
+    });
   }
 
   /** The public profile plus the email, hidden products, orders and money, for admins. */
