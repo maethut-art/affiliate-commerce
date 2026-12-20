@@ -1,4 +1,4 @@
-# Affiliate Commerce
+# shop-shap
 
 A marketplace for buyers, sellers and an admin, built around an affiliate program: registration, approval, links, commission transactions and payouts.
 

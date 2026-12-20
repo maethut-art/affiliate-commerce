@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, getTableColumns, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, getTableColumns, ilike, ne, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../database/database.constants';
 // A shop profile reads across the catalog, orders and commissions; joins go through their entities.
 import { commissions } from '../commissions/entities/commission.entity';
@@ -39,6 +39,17 @@ export class ShopsRepository {
       .where(and(eq(users.id, id), eq(users.role, 'SELLER')))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Shops whose name contains `q` (case ignored), A to Z. */
+  searchShops(q: string, limit: number): Promise<Shop[]> {
+    const pattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
+    return this.db
+      .select({ id: users.id, name: users.name, email: users.email, joinedAt: users.createdAt })
+      .from(users)
+      .where(and(eq(users.role, 'SELLER'), ilike(users.name, pattern)))
+      .orderBy(users.name)
+      .limit(limit);
   }
 
   listShops(): Promise<Shop[]> {

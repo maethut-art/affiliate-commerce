@@ -19,7 +19,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const openApi = new DocumentBuilder()
-    .setTitle('Affiliate Commerce API')
+    .setTitle('shop-shap API')
     .setDescription('Buyer / Seller / Admin e-commerce with affiliate links and commission transactions. Money is in satang; rates in basis points.')
     .setVersion('0.1.0')
     .setOpenAPIVersion('3.0.0')

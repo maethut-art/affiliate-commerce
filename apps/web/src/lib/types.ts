@@ -29,6 +29,8 @@ export interface AdminShopProfile {
   stats: ShopMoney & { products: number; liveProducts: number; sold: number; sellerReceives: number };
   products: Product[];
 }
+/** A shop found by the shopper's search: products on sale and units sold. */
+export interface ShopSearchItem { id: string; name: string; joinedAt: string; products: number; sold: number }
 export type ShopListItem = ShopMoney & { id: string; name: string; email: string; joinedAt: string; products: number; liveProducts: number; sold: number; sellerReceives: number };
 
 export type OrderStatus = 'PAID' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED';

@@ -199,6 +199,20 @@ function route(account: DemoAccount | 'guest', method: string, path: string): un
       && (!q.get('sellerId') || x.sellerId === q.get('sellerId'))
       && (x.name.toLowerCase().includes(text) || (x.sellerName ?? '').toLowerCase().includes(text)));
   }
+  if (p === '/shops') {
+    // Same as the API: shops whose name contains q; an empty q finds none.
+    const text = (q.get('q') ?? '').trim().toLowerCase();
+    if (!text) return [];
+    return Object.entries(SHOP_NAMES)
+      .filter(([, name]) => name.toLowerCase().includes(text))
+      .sort(([, a], [, b]) => a.localeCompare(b))
+      .map(([id, name]) => ({ id, name, joinedAt: '2026-01-05T00:00:00.000Z', products: PRODUCTS.filter((x) => x.sellerId === id && x.active).length, sold: 0 }));
+  }
+  const shopMatch = p.match(/^\/shops\/([^/]+)$/);
+  if (shopMatch && SHOP_NAMES[shopMatch[1]]) {
+    const list = PRODUCTS.filter((x) => x.sellerId === shopMatch[1] && x.active).map((x) => ({ ...x, sold: 0 }));
+    return { shop: { id: shopMatch[1], name: SHOP_NAMES[shopMatch[1]], joinedAt: '2026-01-05T00:00:00.000Z' }, stats: { products: list.length, sold: 0 }, products: list };
+  }
   const productMatch = p.match(/^\/products\/([^/]+)$/);
   if (productMatch) return PRODUCTS.find((x) => x.id === productMatch[1]) ?? PRODUCTS[1];
   if (p === '/orders/mine') return account === 'buyer' ? BUYER_ORDERS : [];
